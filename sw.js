@@ -1,4 +1,4 @@
-const CACHE_NAME = 'magicfit-pwa-v2';
+const CACHE_NAME = 'magicfit-pwa-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -43,6 +43,18 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cached);
 
       return cached || fetchPromise;
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
     })
   );
 });

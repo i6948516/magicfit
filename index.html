@@ -916,8 +916,10 @@
       let toastTimer = null;
       let isBusy = false;
 
-      /* ====== REST TIMER + WEB AUDIO ENGINE ====== */
-      let audioCtx = null;
+      /* ====== REST TIMER + BACKGROUND AUDIO & NOTIFICATION ENGINE ====== */
+      let bgAudio = null;
+      let silenceUrl = null;
+      let chimeUrl = null;
       let timerState = {
         active: false,
         finished: false,
@@ -927,14 +929,113 @@
         intervalId: null
       };
 
+      function buildWavUrl(durationSec, sampleFn) {
+        const sampleRate = 8000;
+        const numSamples = Math.floor(sampleRate * durationSec);
+        const buffer = new ArrayBuffer(44 + numSamples * 2);
+        const view = new DataView(buffer);
+        function writeStr(offset, str) {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        }
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, numSamples * 2, true);
+        for (let i = 0; i < numSamples; i++) {
+          const val = Math.max(-1, Math.min(1, sampleFn(i / sampleRate)));
+          view.setInt16(44 + i * 2, Math.round(val * 32767), true);
+        }
+        return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+      }
+
+      function ensureAudioAssets() {
+        if (!silenceUrl) {
+          silenceUrl = buildWavUrl(1.0, function () { return 0; });
+        }
+        if (!chimeUrl) {
+          chimeUrl = buildWavUrl(0.9, function (t) {
+            const notes = [
+              { freq: 880, start: 0.0, dur: 0.16 },
+              { freq: 880, start: 0.24, dur: 0.16 },
+              { freq: 1174.66, start: 0.48, dur: 0.34 }
+            ];
+            for (let i = 0; i < notes.length; i++) {
+              const n = notes[i];
+              if (t >= n.start && t <= n.start + n.dur) {
+                const lt = t - n.start;
+                const env = Math.min(1, lt / 0.015) * Math.max(0, 1 - lt / n.dur);
+                return Math.sin(2 * Math.PI * n.freq * lt) * 0.65 * env;
+              }
+            }
+            return 0;
+          });
+        }
+        if (!bgAudio) {
+          bgAudio = new Audio();
+          bgAudio.setAttribute('playsinline', '');
+        }
+      }
+
       function unlockAudio() {
         try {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          if (!audioCtx) audioCtx = new AC();
-          if (audioCtx.state === 'suspended') {
-            audioCtx.resume().catch(function () {});
+          ensureAudioAssets();
+          if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            Notification.requestPermission().catch(function () {});
           }
+        } catch (e) {}
+      }
+
+      function startKeepAliveAudio() {
+        try {
+          ensureAudioAssets();
+          bgAudio.pause();
+          bgAudio.src = silenceUrl;
+          bgAudio.loop = true;
+          bgAudio.volume = 0.01;
+          bgAudio.play().catch(function () {});
+          if ('mediaSession' in navigator) {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: timerState.label || 'Таймер отдыха',
+              artist: 'MagicFit'
+            });
+          }
+        } catch (e) {}
+      }
+
+      function stopKeepAliveAudio() {
+        try {
+          if (bgAudio && bgAudio.loop) {
+            bgAudio.pause();
+            bgAudio.loop = false;
+          }
+        } catch (e) {}
+      }
+
+      function showTimerNotification() {
+        try {
+          if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+          if (!('serviceWorker' in navigator)) return;
+          navigator.serviceWorker.ready.then(function (reg) {
+            if (reg && reg.showNotification) {
+              reg.showNotification('MagicFit — Пора начинать!', {
+                body: timerState.label || 'Отдых завершён',
+                icon: './icon-192.png',
+                badge: './icon-192.png',
+                vibrate: [220, 100, 220, 100, 380],
+                tag: 'magicfit-rest-timer',
+                renotify: true
+              });
+            }
+          }).catch(function () {});
         } catch (e) {}
       }
 
@@ -945,32 +1046,15 @@
             navigator.vibrate([220, 100, 220, 100, 380]);
           }
         } catch (e) {}
+        showTimerNotification();
         try {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          if (!audioCtx) audioCtx = new AC();
-          if (audioCtx.state === 'suspended') {
-            audioCtx.resume().catch(function () {});
-          }
-          const now = audioCtx.currentTime;
-          const notes = [
-            { freq: 880, start: 0.0, dur: 0.16 },
-            { freq: 880, start: 0.24, dur: 0.16 },
-            { freq: 1174.66, start: 0.48, dur: 0.34 }
-          ];
-          notes.forEach(function (n) {
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(n.freq, now + n.start);
-            gain.gain.setValueAtTime(0.001, now + n.start);
-            gain.gain.exponentialRampToValueAtTime(0.35, now + n.start + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start(now + n.start);
-            osc.stop(now + n.start + n.dur + 0.02);
-          });
+          ensureAudioAssets();
+          bgAudio.pause();
+          bgAudio.loop = false;
+          bgAudio.src = chimeUrl;
+          bgAudio.volume = 1.0;
+          bgAudio.currentTime = 0;
+          bgAudio.play().catch(function () {});
         } catch (e) {}
       }
 
@@ -999,6 +1083,7 @@
           clearInterval(timerState.intervalId);
           timerState.intervalId = null;
         }
+        stopKeepAliveAudio();
         timerState.active = false;
         timerState.finished = false;
         renderTimerBar();
@@ -1017,6 +1102,7 @@
         timerState.label = label || 'Отдых';
         timerState.totalSec = sec;
         timerState.endAt = Date.now() + sec * 1000;
+        startKeepAliveAudio();
         timerState.intervalId = setInterval(tickRestTimer, 250);
         renderTimerBar();
       }
