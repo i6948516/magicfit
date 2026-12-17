@@ -716,6 +716,125 @@
       gap: 5px;
       flex-shrink: 0;
     }
+
+    /* Rest Timer Floating Bar */
+    .timer-bar {
+      position: fixed;
+      bottom: 74px;
+      left: 0;
+      right: 0;
+      z-index: 35;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+
+    .timer-bar.no-bottom {
+      bottom: 14px;
+    }
+
+    .timer-card {
+      max-width: 508px;
+      margin: 0 auto;
+      background: #172554;
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .timer-card.finished {
+      background: #052e16;
+      border-color: var(--green);
+    }
+
+    .timer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .timer-clock {
+      font-size: 26px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      color: var(--text);
+    }
+
+    .timer-label {
+      font-size: 12px;
+      color: #bae6fd;
+      font-weight: 600;
+    }
+
+    .timer-card.finished .timer-label {
+      color: #86efac;
+    }
+
+    .timer-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timer-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .timer-progress {
+      width: 100%;
+      height: 5px;
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .timer-progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s linear;
+    }
+
+    .timer-card.finished .timer-progress-fill {
+      background: var(--green);
+    }
+
+    .app-shell.has-timer {
+      padding-bottom: 180px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .quick-timer-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
@@ -746,6 +865,8 @@
       <div id="bottomBarInner" class="bottom-bar-inner"></div>
     </div>
   </div>
+
+  <div id="timerRoot" class="timer-bar hidden"></div>
 
   <div id="modalRoot" class="modal-backdrop hidden"></div>
   <div id="toastRoot" class="toast hidden"></div>
@@ -795,9 +916,223 @@
       let toastTimer = null;
       let isBusy = false;
 
+      /* ====== REST TIMER + WEB AUDIO ENGINE ====== */
+      let audioCtx = null;
+      let timerState = {
+        active: false,
+        finished: false,
+        label: '',
+        totalSec: 0,
+        endAt: 0,
+        intervalId: null
+      };
+
+      function unlockAudio() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+          }
+        } catch (e) {}
+      }
+
+      function playTimerChime() {
+        if (!state.settings.timerSound) return;
+        try {
+          if (navigator.vibrate) {
+            navigator.vibrate([220, 100, 220, 100, 380]);
+          }
+        } catch (e) {}
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+          }
+          const now = audioCtx.currentTime;
+          const notes = [
+            { freq: 880, start: 0.0, dur: 0.16 },
+            { freq: 880, start: 0.24, dur: 0.16 },
+            { freq: 1174.66, start: 0.48, dur: 0.34 }
+          ];
+          notes.forEach(function (n) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(n.freq, now + n.start);
+            gain.gain.setValueAtTime(0.001, now + n.start);
+            gain.gain.exponentialRampToValueAtTime(0.35, now + n.start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + n.start);
+            osc.stop(now + n.start + n.dur + 0.02);
+          });
+        } catch (e) {}
+      }
+
+      function parseRestToSeconds(mmss) {
+        const str = String(mmss || '').trim();
+        if (!str) return 0;
+        if (str.indexOf(':') !== -1) {
+          const parts = str.split(':');
+          const m = parseInt(parts[0], 10) || 0;
+          const sec = parseInt(parts[1], 10) || 0;
+          return Math.max(0, m * 60 + sec);
+        }
+        const n = parseInt(str, 10);
+        return isNaN(n) ? 0 : Math.max(0, n);
+      }
+
+      function formatMMSS(sec) {
+        const sVal = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(sVal / 60);
+        const rem = sVal % 60;
+        return String(m).padStart(2, '0') + ':' + String(rem).padStart(2, '0');
+      }
+
+      function stopRestTimer() {
+        if (timerState.intervalId) {
+          clearInterval(timerState.intervalId);
+          timerState.intervalId = null;
+        }
+        timerState.active = false;
+        timerState.finished = false;
+        renderTimerBar();
+      }
+
+      function startRestTimer(seconds, label) {
+        const sec = Math.max(0, Math.round(seconds));
+        if (sec <= 0) return;
+        unlockAudio();
+        if (timerState.intervalId) {
+          clearInterval(timerState.intervalId);
+          timerState.intervalId = null;
+        }
+        timerState.active = true;
+        timerState.finished = false;
+        timerState.label = label || 'Отдых';
+        timerState.totalSec = sec;
+        timerState.endAt = Date.now() + sec * 1000;
+        timerState.intervalId = setInterval(tickRestTimer, 250);
+        renderTimerBar();
+      }
+
+      function adjustRestTimer(deltaSec) {
+        if (!timerState.active) return;
+        if (timerState.finished) {
+          if (deltaSec > 0) startRestTimer(deltaSec, timerState.label);
+          return;
+        }
+        const now = Date.now();
+        const nextEnd = timerState.endAt + deltaSec * 1000;
+        if (nextEnd <= now) {
+          timerState.endAt = now;
+          tickRestTimer();
+        } else {
+          timerState.endAt = nextEnd;
+          const newRem = Math.ceil((nextEnd - now) / 1000);
+          if (newRem > timerState.totalSec) timerState.totalSec = newRem;
+          renderTimerBar();
+        }
+      }
+
+      function tickRestTimer() {
+        if (!timerState.active || timerState.finished) return;
+        const remMs = timerState.endAt - Date.now();
+        if (remMs <= 0) {
+          timerState.finished = true;
+          if (timerState.intervalId) {
+            clearInterval(timerState.intervalId);
+            timerState.intervalId = null;
+          }
+          playTimerChime();
+          renderTimerBar();
+        } else {
+          renderTimerBar();
+        }
+      }
+
+      function renderTimerBar() {
+        const root = document.getElementById('timerRoot');
+        const shell = document.querySelector('.app-shell');
+        const bottomBar = document.getElementById('bottomBar');
+        if (!root || !shell) return;
+
+        if (!timerState.active) {
+          root.classList.add('hidden');
+          root.innerHTML = '';
+          shell.classList.remove('has-timer');
+          return;
+        }
+
+        shell.classList.add('has-timer');
+        root.classList.remove('hidden');
+        if (bottomBar && bottomBar.classList.contains('hidden')) {
+          root.classList.add('no-bottom');
+        } else {
+          root.classList.remove('no-bottom');
+        }
+
+        const remSec = timerState.finished ? 0 : Math.max(0, Math.ceil((timerState.endAt - Date.now()) / 1000));
+        const pct = timerState.totalSec > 0
+          ? (timerState.finished ? 100 : Math.min(100, Math.max(0, Math.round(((timerState.totalSec - remSec) / timerState.totalSec) * 100))))
+          : 100;
+
+        const soundIcon = state.settings.timerSound ? '🔊' : '🔇';
+        const titleText = timerState.finished ? '⏰ Пора начинать!' : timerState.label;
+
+        root.innerHTML =
+          '<div class="timer-card' + (timerState.finished ? ' finished' : '') + '">' +
+            '<div class="timer-top">' +
+              '<div>' +
+                '<div class="timer-label">' + escapeHtml(titleText) + '</div>' +
+                '<div class="timer-clock">' + formatMMSS(remSec) + '</div>' +
+              '</div>' +
+              '<div class="timer-controls">' +
+                (!timerState.finished
+                  ? '<button id="tMinus15" class="timer-btn">-15с</button>' +
+                    '<button id="tPlus15" class="timer-btn">+15с</button>' +
+                    '<button id="tMute" class="timer-btn" title="Звук">' + soundIcon + '</button>' +
+                    '<button id="tStop" class="timer-btn" title="Закрыть">✕</button>'
+                  : '<button id="tPlus30" class="timer-btn">+30с</button>' +
+                    '<button id="tDone" class="btn btn-success btn-sm">Ок</button>') +
+              '</div>' +
+            '</div>' +
+            '<div class="timer-progress"><div class="timer-progress-fill" style="width:' + pct + '%;"></div></div>' +
+          '</div>';
+
+        const bM15 = document.getElementById('tMinus15');
+        const bP15 = document.getElementById('tPlus15');
+        const bP30 = document.getElementById('tPlus30');
+        const bMute = document.getElementById('tMute');
+        const bStop = document.getElementById('tStop');
+        const bDone = document.getElementById('tDone');
+
+        if (bM15) bM15.addEventListener('click', function () { adjustRestTimer(-15); });
+        if (bP15) bP15.addEventListener('click', function () { adjustRestTimer(15); });
+        if (bP30) bP30.addEventListener('click', function () { startRestTimer(30, timerState.label); });
+        if (bMute) bMute.addEventListener('click', function () {
+          state.settings.timerSound = !state.settings.timerSound;
+          saveState();
+          renderTimerBar();
+        });
+        if (bStop) bStop.addEventListener('click', stopRestTimer);
+        if (bDone) bDone.addEventListener('click', stopRestTimer);
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && timerState.active) {
+          tickRestTimer();
+        }
+      });
+
       function loadState() {
         const fallback = {
-          settings: { apiUrl: '', apiToken: '' },
+          settings: { apiUrl: '', apiToken: '', timerAutoStart: true, timerSound: true },
           lastSyncAt: null,
           programsDirty: false,
           programs: DEFAULT_PROGRAMS.slice(),
@@ -811,7 +1146,12 @@
           if (!raw) return fallback;
           const parsed = JSON.parse(raw);
           return {
-            settings: parsed.settings || fallback.settings,
+            settings: {
+              apiUrl: (parsed.settings && parsed.settings.apiUrl) || '',
+              apiToken: (parsed.settings && parsed.settings.apiToken) || '',
+              timerAutoStart: parsed.settings && typeof parsed.settings.timerAutoStart === 'boolean' ? parsed.settings.timerAutoStart : true,
+              timerSound: parsed.settings && typeof parsed.settings.timerSound === 'boolean' ? parsed.settings.timerSound : true
+            },
             lastSyncAt: parsed.lastSyncAt || null,
             programsDirty: Boolean(parsed.programsDirty),
             programs: Array.isArray(parsed.programs) && parsed.programs.length ? parsed.programs : fallback.programs,
@@ -1205,6 +1545,7 @@
 
         state.savedWorkouts.unshift(saved);
         state.activeWorkout = null;
+        stopRestTimer();
         saveState();
         currentView = 'home';
         render();
@@ -1633,6 +1974,7 @@
           topbarTitle.textContent = editingProgramName;
           renderEditProgram(main, bottomBar, bottomInner);
         }
+        renderTimerBar();
       }
 
       function renderHome(main) {
@@ -1945,6 +2287,11 @@
             '</div>' +
             (ex.note ? '<div class="meta-text" style="margin-top:8px;">💡 ' + escapeHtml(ex.note) + '</div>' : '') +
             '<div class="badge badge-accent" style="margin-top:10px;border-radius:10px;padding:7px 10px;width:100%;justify-content:flex-start;">' + reminderHtml + '</div>' +
+            '<div class="quick-timer-row" style="margin-top:10px;">' +
+              '<button id="btnManualRestSet" class="btn btn-secondary btn-sm">⏱ Отдых ' + escapeHtml(ex.restSets !== '00:00' ? ex.restSets : '01:00') + '</button>' +
+              '<button id="btnManualRest60" class="btn btn-secondary btn-sm">⏱ 01:00</button>' +
+              '<button id="btnManualRest120" class="btn btn-secondary btn-sm">⏱ 02:00</button>' +
+            '</div>' +
           '</div>';
 
         html +=
@@ -2008,6 +2355,16 @@
           inpReps.value = Math.max(1, cur + delta);
         }
 
+        document.getElementById('btnManualRestSet').addEventListener('click', function () {
+          const sec = parseRestToSeconds(ex.restSets) || 60;
+          startRestTimer(sec, 'Отдых между подходами');
+        });
+        document.getElementById('btnManualRest60').addEventListener('click', function () {
+          startRestTimer(60, 'Таймер отдыха');
+        });
+        document.getElementById('btnManualRest120').addEventListener('click', function () {
+          startRestTimer(120, 'Таймер отдыха');
+        });
         document.getElementById('wMinus1').addEventListener('click', function () { adjustWeight(-1); });
         document.getElementById('wMinusHalf').addEventListener('click', function () { adjustWeight(-0.5); });
         document.getElementById('wPlusHalf').addEventListener('click', function () { adjustWeight(0.5); });
@@ -2034,6 +2391,14 @@
           });
           saveState();
           showToast('Подход #' + ex.sets.length + ' записан', 'success');
+          if (state.settings.timerAutoStart) {
+            const isLastSet = ex.sets.length >= ex.targetSets;
+            const restStr = isLastSet ? ex.restExercise : ex.restSets;
+            const sec = parseRestToSeconds(restStr);
+            if (sec > 0) {
+              startRestTimer(sec, isLastSet ? 'Отдых до след. упражнения' : 'Отдых между подходами');
+            }
+          }
           render();
         });
 
@@ -2229,6 +2594,18 @@
               '<input id="inpApiToken" class="input" type="password" placeholder="Оставьте пустым, если не задавали" value="' + escapeHtml(state.settings.apiToken || '') + '">' +
             '</div>' +
             '<button id="btnSaveSettings" class="btn btn-primary btn-full">Сохранить и проверить связь</button>' +
+          '</div>' +
+          '<div class="card" style="display:flex;flex-direction:column;gap:12px;">' +
+            '<div style="font-size:17px;font-weight:700;">Таймер отдыха</div>' +
+            '<div class="toggle-row">' +
+              '<div><div style="font-weight:600;font-size:14px;">Автозапуск после подхода</div><div class="meta-text">Берет время из таблицы (01:00 / 02:00)</div></div>' +
+              '<button id="btnToggleAutoTimer" class="btn btn-sm ' + (state.settings.timerAutoStart ? 'btn-success' : 'btn-secondary') + '">' + (state.settings.timerAutoStart ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
+            '</div>' +
+            '<div class="toggle-row">' +
+              '<div><div style="font-weight:600;font-size:14px;">Звук и вибрация</div><div class="meta-text">Сигнал по окончании отдыха</div></div>' +
+              '<button id="btnToggleSound" class="btn btn-sm ' + (state.settings.timerSound ? 'btn-success' : 'btn-secondary') + '">' + (state.settings.timerSound ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
+            '</div>' +
+            '<button id="btnTestSound" class="btn btn-secondary btn-full">🔊 Проверить звуковой сигнал</button>' +
           '</div>';
 
         document.getElementById('btnSaveSettings').addEventListener('click', function () {
@@ -2242,6 +2619,25 @@
             currentView = 'home';
             render();
           }
+        });
+
+        document.getElementById('btnToggleAutoTimer').addEventListener('click', function () {
+          state.settings.timerAutoStart = !state.settings.timerAutoStart;
+          saveState();
+          render();
+        });
+        document.getElementById('btnToggleSound').addEventListener('click', function () {
+          state.settings.timerSound = !state.settings.timerSound;
+          saveState();
+          render();
+        });
+        document.getElementById('btnTestSound').addEventListener('click', function () {
+          unlockAudio();
+          const prev = state.settings.timerSound;
+          state.settings.timerSound = true;
+          playTimerChime();
+          state.settings.timerSound = prev;
+          showToast('Звуковой сигнал воспроизведён');
         });
       }
 
@@ -2269,7 +2665,6 @@
 
       render();
 
-      // Регистрация Service Worker для офлайн-работы и установки PWA на Android
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
         window.addEventListener('load', function () {
           navigator.serviceWorker.register('./sw.js').catch(function () {});
