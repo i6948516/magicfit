@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>MagicFit — Дневник силовых тренировок</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-card: #1e293b;
+      --bg-card-2: #263449;
+      --bg-input: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.4;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      max-width: 540px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 88px;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      color: inherit;
+      background: transparent;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-card-2);
+    }
+
+    .icon-btn-sm {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 15px;
+      min-height: 46px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+    }
+
+    .btn-primary:hover {
+      background: #7dd3fc;
+    }
+
+    .btn-success {
+      background: var(--green);
+      color: #052e16;
+    }
+
+    .btn-secondary {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: var(--red-bg);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .btn-sm {
+      padding: 8px 12px;
+      min-height: 36px;
+      font-size: 13px;
+      border-radius: 9px;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* Main content */
+    .content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .card-highlight {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(30, 41, 59, 0.95));
+    }
+
+    .card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .program-name {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+
+    .meta-text {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Badges */
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .badge-accent {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+
+    .badge-green {
+      background: var(--green-bg);
+      border-color: rgba(34, 197, 94, 0.35);
+      color: #86efac;
+    }
+
+    .badge-amber {
+      background: var(--amber-bg);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+    }
+
+    /* Exercise list card */
+    .ex-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ex-card.done {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.08), var(--bg-card));
+    }
+
+    .ex-card.in-progress {
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .ex-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .ex-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .ex-card.done .ex-num {
+      background: var(--green);
+      border-color: var(--green);
+      color: #052e16;
+    }
+
+    .ex-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ex-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .ex-progress-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ex-card.done .ex-progress-pill {
+      background: var(--green-bg);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #86efac;
+    }
+
+    .alt-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--amber-bg);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      width: 100%;
+    }
+
+    .alt-toggle.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+    }
+
+    /* Progress bar */
+    .progress-bar-wrap {
+      width: 100%;
+      height: 7px;
+      background: var(--bg-input);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--green);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Inputs & Steppers */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field-row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .input, select.input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 11px 13px;
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+    }
+
+    .stepper-row {
+      display: grid;
+      grid-template-columns: 48px 48px 1fr 48px 48px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .stepper-row-3 {
+      display: grid;
+      grid-template-columns: 56px 1fr 56px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .step-btn {
+      height: 48px;
+      border-radius: 12px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-btn-sm {
+      font-size: 13px;
+    }
+
+    .num-input {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 800;
+      padding: 10px 6px;
+      height: 48px;
+    }
+
+    /* Logged sets list */
+    .set-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+    }
+
+    .set-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .set-idx {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .set-val {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .set-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      width: 100%;
+      margin-top: 2px;
+    }
+
+    .del-set-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--red-bg);
+      color: #fca5a5;
+      font-size: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Sticky bottom footer */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .bottom-bar-inner {
+      max-width: 508px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .catalog-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .catalog-item {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .catalog-item:hover {
+      border-color: var(--accent);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      background: #1e293b;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.error {
+      border-color: var(--red);
+      color: #fecaca;
+    }
+
+    .toast.success {
+      border-color: var(--green);
+      color: #bbf7d0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .sync-status {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+    }
+
+    .dot-green { background: var(--green); }
+    .dot-amber { background: var(--amber); }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      gap: 10px;
+    }
+
+    .history-main {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .prog-edit-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .prog-edit-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btnBack" class="icon-btn hidden" aria-label="Назад">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span id="topbarTitle">MagicFit</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnSync" class="icon-btn" title="Обновить из облака" aria-label="Обновить из облака">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+        <button id="btnSettings" class="icon-btn" title="Настройки" aria-label="Настройки">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="mainContent" class="content"></main>
+
+    <div id="bottomBar" class="bottom-bar hidden">
+      <div id="bottomBarInner" class="bottom-bar-inner"></div>
+    </div>
+  </div>
+
+  <div id="modalRoot" class="modal-backdrop hidden"></div>
+  <div id="toastRoot" class="toast hidden"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'magicfit_pwa_state_v1';
+
+      const DEFAULT_PROGRAMS = [
+        { program: 'Программа А', order: 1, exercise: 'Разминка суставная / кардио', targetSets: 1, targetReps: '5', unit: 'мин', baseWeight: 0, restSets: '00:00', restExercise: '02:00', alternative: '', note: 'Не менее 5 мин' },
+        { program: 'Программа А', order: 2, exercise: 'Отжимания от пола', targetSets: 3, targetReps: '15', unit: 'повт', baseWeight: 0, restSets: '02:00', restExercise: '02:00', alternative: 'Отжимания с колен (3×15-20) — при травме плеча', note: '' },
+        { program: 'Программа А', order: 3, exercise: 'Мертвый жук (Dead Bug)', targetSets: 3, targetReps: '18-20', unit: 'повт', baseWeight: 0, restSets: '01:00', restExercise: '01:00', alternative: '', note: '' },
+        { program: 'Программа А', order: 4, exercise: 'Ягодичный мостик лежа', targetSets: 2, targetReps: '30', unit: 'повт', baseWeight: 0, restSets: '01:00', restExercise: '01:00', alternative: '', note: '' },
+        { program: 'Программа А', order: 5, exercise: 'Планка на локтях', targetSets: 3, targetReps: '50-60', unit: 'сек', baseWeight: 0, restSets: '02:00', restExercise: '02:00', alternative: '', note: '' },
+        { program: 'Программа А', order: 6, exercise: 'Жим гантелей лежа на горизонтальной скамье', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 13, restSets: '02:00', restExercise: '02:00', alternative: '', note: '2 гантели по 13 кг' },
+        { program: 'Программа А', order: 7, exercise: 'Французский жим одной гантелью лежа (попеременно)', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 8, restSets: '02:00', restExercise: '02:00', alternative: '', note: '1 гантель попеременно' },
+        { program: 'Программа А', order: 8, exercise: 'Махи гантелью в сторону стоя (попеременно)', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 8, restSets: '02:00', restExercise: '02:00', alternative: '', note: '1 гантель в сторону/вверх попеременно' },
+        { program: 'Программа А', order: 9, exercise: 'Тяга гантели к поясу в наклоне с упором на скамью', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 18, restSets: '02:00', restExercise: '02:00', alternative: '', note: '1 гантель попеременно' },
+        { program: 'Программа А', order: 10, exercise: 'Подъем гантели на бицепс стоя (попеременно)', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 13, restSets: '02:00', restExercise: '02:00', alternative: '', note: '1 гантель попеременно' },
+        { program: 'Программа А', order: 11, exercise: 'Гоблет-приседания (с гантелью в руках)', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 14.5, restSets: '02:00', restExercise: '02:00', alternative: '', note: '1 гантель 14.5 кг' },
+        { program: 'Программа А', order: 12, exercise: 'Выпады назад попеременно', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 0, restSets: '02:00', restExercise: '02:00', alternative: '', note: 'Со своим весом' },
+        { program: 'Программа А', order: 13, exercise: 'Сжатие кистевого эспандера (попеременно)', targetSets: 2, targetReps: '30', unit: 'повт', baseWeight: 30, restSets: '02:00', restExercise: '02:00', alternative: '', note: 'Эспандер 30 кг' },
+        { program: 'Программа А', order: 14, exercise: 'Заминка и растяжка', targetSets: 1, targetReps: '5', unit: 'мин', baseWeight: 0, restSets: '00:00', restExercise: '00:00', alternative: '', note: '5 минут' },
+
+        { program: 'Программа Б', order: 1, exercise: 'Разминка суставная / кардио', targetSets: 1, targetReps: '5', unit: 'мин', baseWeight: 0, restSets: '00:00', restExercise: '02:00', alternative: '', note: 'Не менее 5 мин' },
+        { program: 'Программа Б', order: 2, exercise: 'Отжимания от пола', targetSets: 3, targetReps: '15', unit: 'повт', baseWeight: 0, restSets: '02:00', restExercise: '02:00', alternative: 'Отжимания с колен (3×15-20) — при травме плеча', note: '' },
+        { program: 'Программа Б', order: 3, exercise: 'Мертвый жук (Dead Bug)', targetSets: 3, targetReps: '18-20', unit: 'повт', baseWeight: 0, restSets: '01:00', restExercise: '01:00', alternative: '', note: '' },
+        { program: 'Программа Б', order: 4, exercise: 'Ягодичный мостик лежа', targetSets: 2, targetReps: '30', unit: 'повт', baseWeight: 0, restSets: '01:00', restExercise: '01:00', alternative: '', note: '' },
+        { program: 'Программа Б', order: 5, exercise: 'Планка на локтях', targetSets: 3, targetReps: '50-60', unit: 'сек', baseWeight: 0, restSets: '02:00', restExercise: '02:00', alternative: '', note: '' },
+        { program: 'Программа Б', order: 6, exercise: 'Жим гантелей сидя на наклонной скамье', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 13, restSets: '02:00', restExercise: '02:00', alternative: '', note: '2 гантели по 13 кг' },
+        { program: 'Программа Б', order: 7, exercise: 'Разведение гантелей лежа на горизонтальной скамье', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 13, restSets: '02:00', restExercise: '02:00', alternative: '', note: '2 гантели по 13 кг' },
+        { program: 'Программа Б', order: 8, exercise: 'Тяга гантели к поясу в наклоне с упором на скамью', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 18, restSets: '02:00', restExercise: '02:00', alternative: '', note: '1 гантель попеременно' },
+        { program: 'Программа Б', order: 9, exercise: 'Махи гантелями в стороны в наклоне (задняя дельта)', targetSets: 2, targetReps: '12', unit: 'повт', baseWeight: 7, restSets: '02:00', restExercise: '02:00', alternative: '', note: '2 гантели по 7 кг' },
+        { program: 'Программа Б', order: 10, exercise: 'Подъем гантелей перед собой стоя (передняя дельта)', targetSets: 2, targetReps: '12', unit: 'повт', baseWeight: 7, restSets: '02:00', restExercise: '02:00', alternative: '', note: '2 гантели по 7 кг' },
+        { program: 'Программа Б', order: 11, exercise: 'Подъем гантели на бицепс стоя (попеременно)', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 13, restSets: '02:00', restExercise: '02:00', alternative: '', note: '1 гантель попеременно' },
+        { program: 'Программа Б', order: 12, exercise: 'Гоблет-приседания (с гантелью в руках)', targetSets: 3, targetReps: '12', unit: 'повт', baseWeight: 14.5, restSets: '02:00', restExercise: '02:00', alternative: '', note: '1 гантель 14.5 кг' },
+        { program: 'Программа Б', order: 13, exercise: 'Сжатие кистевого эспандера (попеременно)', targetSets: 2, targetReps: '30', unit: 'повт', baseWeight: 30, restSets: '02:00', restExercise: '02:00', alternative: '', note: 'Эспандер 30 кг' },
+        { program: 'Программа Б', order: 14, exercise: 'Заминка и растяжка', targetSets: 1, targetReps: '5', unit: 'мин', baseWeight: 0, restSets: '00:00', restExercise: '00:00', alternative: '', note: '5 минут' }
+      ];
+
+      let state = loadState();
+      let currentView = 'home'; // 'home' | 'workout' | 'exercise' | 'settings' | 'programs' | 'editProgram'
+      let selectedExerciseIndex = 0;
+      let editingProgramName = '';
+      let toastTimer = null;
+      let isBusy = false;
+
+      function loadState() {
+        const fallback = {
+          settings: { apiUrl: '', apiToken: '' },
+          lastSyncAt: null,
+          programsDirty: false,
+          programs: DEFAULT_PROGRAMS.slice(),
+          lastWeights: {},
+          exercises: extractExerciseNames(DEFAULT_PROGRAMS),
+          activeWorkout: null,
+          savedWorkouts: []
+        };
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+          return {
+            settings: parsed.settings || fallback.settings,
+            lastSyncAt: parsed.lastSyncAt || null,
+            programsDirty: Boolean(parsed.programsDirty),
+            programs: Array.isArray(parsed.programs) && parsed.programs.length ? parsed.programs : fallback.programs,
+            lastWeights: parsed.lastWeights || {},
+            exercises: Array.isArray(parsed.exercises) && parsed.exercises.length ? parsed.exercises : extractExerciseNames(parsed.programs || fallback.programs),
+            activeWorkout: parsed.activeWorkout || null,
+            savedWorkouts: Array.isArray(parsed.savedWorkouts) ? parsed.savedWorkouts : []
+          };
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast('Не удалось сохранить данные в память устройства', 'error');
+        }
+      }
+
+      function extractExerciseNames(programs, lastWeights) {
+        const set = {};
+        (programs || []).forEach(function (p) {
+          if (p.exercise) set[p.exercise] = true;
+        });
+        Object.keys(lastWeights || {}).forEach(function (k) {
+          set[k] = true;
+        });
+        return Object.keys(set).sort();
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg, type) {
+        const el = document.getElementById('toastRoot');
+        el.textContent = msg;
+        el.className = 'toast' + (type ? ' ' + type : '');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.add('hidden');
+        }, 3200);
+      }
+
+      function formatDate(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+
+      function formatTime(d) {
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      function parseFirstNumber(str, fallback) {
+        const m = String(str || '').match(/\d+/);
+        return m ? Number(m[0]) : (fallback || 10);
+      }
+
+      function parseAlternativeName(altStr) {
+        if (!altStr) return '';
+        const idx = altStr.indexOf('(');
+        if (idx > 0) return altStr.slice(0, idx).trim();
+        const dash = altStr.indexOf('—');
+        if (dash > 0) return altStr.slice(0, dash).trim();
+        return altStr.trim();
+      }
+
+      function getGroupedPrograms() {
+        const map = {};
+        const order = [];
+        state.programs.forEach(function (item) {
+          if (!map[item.program]) {
+            map[item.program] = [];
+            order.push(item.program);
+          }
+          map[item.program].push(item);
+        });
+        order.forEach(function (name) {
+          map[name].sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+        });
+        return order.map(function (name) {
+          return { name: name, items: map[name] };
+        });
+      }
+
+      function getWeightReminder(exerciseName, baseWeight) {
+        const lw = state.lastWeights[exerciseName];
+        if (lw && typeof lw.lastWeight === 'number') {
+          return {
+            source: 'history',
+            weight: lw.lastWeight,
+            reps: lw.lastReps,
+            date: lw.lastDate,
+            record: lw.recordWeight
+          };
+        }
+        return {
+          source: 'base',
+          weight: Number(baseWeight) || 0,
+          reps: null,
+          date: null,
+          record: null
+        };
+      }
+
+      function startWorkout(mode, programName) {
+        const now = new Date();
+        const id = formatDate(now) + '_' + formatTime(now).replace(':', '') + '_' + Math.random().toString(36).slice(2, 6).toUpperCase();
+        let exercises = [];
+
+        if (mode === 'Программа') {
+          const items = state.programs
+            .filter(function (p) { return p.program === programName; })
+            .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+
+          exercises = items.map(function (p) {
+            return {
+              baseExercise: p.exercise,
+              activeExercise: p.exercise,
+              useAlternative: false,
+              alternative: p.alternative || '',
+              targetSets: Number(p.targetSets) || 1,
+              targetReps: String(p.targetReps || '12'),
+              unit: p.unit || 'повт',
+              baseWeight: Number(p.baseWeight) || 0,
+              restSets: p.restSets || '02:00',
+              restExercise: p.restExercise || '02:00',
+              note: p.note || '',
+              sets: []
+            };
+          });
+        }
+
+        state.activeWorkout = {
+          workoutId: id,
+          date: formatDate(now),
+          time: formatTime(now),
+          mode: mode,
+          program: mode === 'Программа' ? programName : 'Свободная тренировка',
+          exercises: exercises
+        };
+        saveState();
+        currentView = 'workout';
+        render();
+        if (mode === 'Свободный') {
+          openAddExerciseModal();
+        }
+      }
+
+      function totalSetsInWorkout(w) {
+        if (!w || !w.exercises) return 0;
+        return w.exercises.reduce(function (sum, ex) { return sum + ex.sets.length; }, 0);
+      }
+
+      function totalTonnageInWorkout(w) {
+        if (!w || !w.exercises) return 0;
+        let sum = 0;
+        w.exercises.forEach(function (ex) {
+          ex.sets.forEach(function (s) {
+            sum += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+          });
+        });
+        return Math.round(sum * 10) / 10;
+      }
+
+      function flattenWorkoutSets(w) {
+        const flat = [];
+        (w.exercises || []).forEach(function (ex) {
+          (ex.sets || []).forEach(function (s, idx) {
+            flat.push({
+              exercise: ex.activeExercise,
+              setNumber: s.setNumber || (idx + 1),
+              weight: Number(s.weight) || 0,
+              reps: Number(s.reps) || 0,
+              note: s.note || ''
+            });
+          });
+        });
+        return flat;
+      }
+
+      /* ====== CLOUD API ====== */
+      async function syncFromCloud() {
+        const url = (state.settings.apiUrl || '').trim();
+        if (!url) {
+          showToast('Укажите URL скрипта в настройках', 'error');
+          currentView = 'settings';
+          render();
+          return;
+        }
+        if (isBusy) return;
+        isBusy = true;
+        showToast('Загрузка данных из Google Sheets...');
+
+        try {
+          const sep = url.indexOf('?') === -1 ? '?' : '&';
+          const tokenParam = state.settings.apiToken ? '&token=' + encodeURIComponent(state.settings.apiToken) : '';
+          const fullUrl = url + sep + 'action=getData' + tokenParam;
+
+          const resp = await fetch(fullUrl, { method: 'GET' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+
+          if (!data.ok) {
+            throw new Error(data.error || 'Ошибка ответа скрипта');
+          }
+
+          if (Array.isArray(data.programs) && data.programs.length > 0) {
+            state.programs = data.programs;
+            state.programsDirty = false;
+          }
+          if (data.lastWeights && typeof data.lastWeights === 'object') {
+            state.lastWeights = data.lastWeights;
+          }
+          if (Array.isArray(data.exercises) && data.exercises.length > 0) {
+            state.exercises = data.exercises;
+          } else {
+            state.exercises = extractExerciseNames(state.programs, state.lastWeights);
+          }
+
+          state.lastSyncAt = new Date().toISOString();
+          saveState();
+          showToast('Программы и веса обновлены из облака', 'success');
+          render();
+        } catch (err) {
+          showToast('Ошибка связи: ' + (err.message || err), 'error');
+        } finally {
+          isBusy = false;
+        }
+      }
+
+      async function sendWorkoutToCloud(workoutId) {
+        const url = (state.settings.apiUrl || '').trim();
+        if (!url) {
+          showToast('Укажите URL скрипта в настройках', 'error');
+          currentView = 'settings';
+          render();
+          return false;
+        }
+        const sw = state.savedWorkouts.find(function (item) { return item.workoutId === workoutId; });
+        if (!sw) return false;
+        if (isBusy) return false;
+
+        const sets = flattenWorkoutSets(sw);
+        if (sets.length === 0) {
+          showToast('Нет подходов для отправки', 'error');
+          return false;
+        }
+
+        isBusy = true;
+        showToast('Отправка тренировки в Google Sheets...');
+
+        try {
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'saveWorkout',
+              token: state.settings.apiToken || '',
+              workoutId: sw.workoutId,
+              date: sw.date,
+              time: sw.time,
+              mode: sw.mode,
+              program: sw.program,
+              sets: sets
+            })
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+          if (!data.ok) throw new Error(data.error || 'Ошибка сохранения');
+
+          sw.synced = true;
+          sw.syncedAt = new Date().toISOString();
+          if (data.lastWeights && typeof data.lastWeights === 'object') {
+            state.lastWeights = data.lastWeights;
+          }
+          state.lastSyncAt = new Date().toISOString();
+          saveState();
+          showToast(data.duplicate ? 'Тренировка уже была в облаке' : 'Отправлено в облако (' + data.addedRows + ' подх.)', 'success');
+          render();
+          return true;
+        } catch (err) {
+          showToast('Не удалось отправить: ' + (err.message || err), 'error');
+          return false;
+        } finally {
+          isBusy = false;
+        }
+      }
+
+      async function sendAllUnsyncedWorkouts() {
+        const unsynced = state.savedWorkouts.filter(function (w) { return !w.synced; });
+        if (unsynced.length === 0) return;
+        let okCount = 0;
+        for (let i = 0; i < unsynced.length; i++) {
+          const ok = await sendWorkoutToCloud(unsynced[i].workoutId);
+          if (ok) okCount++;
+          else break;
+        }
+        if (okCount > 1) {
+          showToast('Отправлено тренировок: ' + okCount, 'success');
+        }
+      }
+
+      async function saveProgramsToCloud() {
+        const url = (state.settings.apiUrl || '').trim();
+        if (!url) {
+          showToast('Сохранено локально (укажите URL в настройках для облака)', 'error');
+          return;
+        }
+        if (isBusy) return;
+        isBusy = true;
+        showToast('Сохранение программ в Google Sheets...');
+
+        try {
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'savePrograms',
+              token: state.settings.apiToken || '',
+              programs: state.programs
+            })
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+          if (!data.ok) throw new Error(data.error || 'Ошибка сохранения программ');
+
+          state.programsDirty = false;
+          state.lastSyncAt = new Date().toISOString();
+          saveState();
+          showToast('Программы сохранены в Google Sheets (' + data.count + ' упр.)', 'success');
+          render();
+        } catch (err) {
+          showToast('Ошибка записи в облако: ' + (err.message || err), 'error');
+        } finally {
+          isBusy = false;
+        }
+      }
+
+      function finishWorkout(sendNow) {
+        const w = state.activeWorkout;
+        if (!w) return;
+        const setsCount = totalSetsInWorkout(w);
+        if (setsCount === 0) {
+          showToast('Запишите хотя бы один подход', 'error');
+          return;
+        }
+
+        w.exercises.forEach(function (ex) {
+          if (ex.sets.length === 0) return;
+          let maxW = -1;
+          let repsAtMax = 0;
+          ex.sets.forEach(function (s) {
+            const wt = Number(s.weight) || 0;
+            const rp = Number(s.reps) || 0;
+            if (wt > maxW || (wt === maxW && rp > repsAtMax)) {
+              maxW = wt;
+              repsAtMax = rp;
+            }
+          });
+          const prev = state.lastWeights[ex.activeExercise];
+          const prevRec = prev ? (Number(prev.recordWeight) || 0) : 0;
+          state.lastWeights[ex.activeExercise] = {
+            lastDate: w.date,
+            lastWeight: maxW,
+            lastReps: repsAtMax,
+            recordWeight: Math.max(prevRec, maxW)
+          };
+        });
+
+        const saved = {
+          workoutId: w.workoutId,
+          date: w.date,
+          time: w.time,
+          mode: w.mode,
+          program: w.program,
+          setsCount: setsCount,
+          tonnage: totalTonnageInWorkout(w),
+          synced: false,
+          exercises: w.exercises
+        };
+
+        state.savedWorkouts.unshift(saved);
+        state.activeWorkout = null;
+        saveState();
+        currentView = 'home';
+        render();
+
+        if (sendNow) {
+          sendWorkoutToCloud(saved.workoutId);
+        } else {
+          showToast('Тренировка сохранена локально (' + setsCount + ' подх.)', 'success');
+        }
+      }
+
+      /* ====== MODALS ====== */
+      function closeModal() {
+        const root = document.getElementById('modalRoot');
+        root.classList.add('hidden');
+        root.innerHTML = '';
+      }
+
+      function openConfirmModal(title, text, confirmLabel, onConfirm, isDanger) {
+        const root = document.getElementById('modalRoot');
+        root.innerHTML =
+          '<div class="modal-sheet">' +
+            '<div style="font-size:17px;font-weight:700;">' + escapeHtml(title) + '</div>' +
+            '<div class="meta-text">' + escapeHtml(text) + '</div>' +
+            '<div style="display:flex;gap:10px;margin-top:6px;">' +
+              '<button id="mCancel" class="btn btn-secondary btn-full">Отмена</button>' +
+              '<button id="mOk" class="btn ' + (isDanger ? 'btn-danger' : 'btn-primary') + ' btn-full">' + escapeHtml(confirmLabel) + '</button>' +
+            '</div>' +
+          '</div>';
+        root.classList.remove('hidden');
+
+        document.getElementById('mCancel').addEventListener('click', closeModal);
+        document.getElementById('mOk').addEventListener('click', function () {
+          closeModal();
+          onConfirm();
+        });
+      }
+
+      function openFinishWorkoutModal() {
+        const w = state.activeWorkout;
+        if (!w) return;
+        const setsCount = totalSetsInWorkout(w);
+        if (setsCount === 0) {
+          showToast('Запишите хотя бы один подход', 'error');
+          return;
+        }
+        const tonnage = totalTonnageInWorkout(w);
+        const doneEx = w.exercises.filter(function (ex) { return ex.sets.length > 0; }).length;
+        const hasUrl = Boolean((state.settings.apiUrl || '').trim());
+
+        const root = document.getElementById('modalRoot');
+        root.innerHTML =
+          '<div class="modal-sheet">' +
+            '<div class="card-row">' +
+              '<div style="font-size:18px;font-weight:800;">Завершение тренировки</div>' +
+              '<button id="mClose" class="icon-btn-sm">✕</button>' +
+            '</div>' +
+            '<div class="card" style="background:var(--bg-input);">' +
+              '<div style="font-weight:700;margin-bottom:4px;">' + escapeHtml(w.program) + '</div>' +
+              '<div class="meta-text">Упражнений: ' + doneEx + ' • Подходов: ' + setsCount + ' • Тоннаж: ' + tonnage + ' кг</div>' +
+            '</div>' +
+            '<button id="mSendCloud" class="btn btn-success btn-full">☁ Отправить в облако</button>' +
+            '<button id="mSaveLocal" class="btn btn-secondary btn-full">Сохранить локально (отправлю позже)</button>' +
+            (!hasUrl ? '<div class="meta-text" style="text-align:center;">URL таблицы еще не задан — можно сохранить локально и отправить после настройки.</div>' : '') +
+          '</div>';
+        root.classList.remove('hidden');
+
+        document.getElementById('mClose').addEventListener('click', closeModal);
+        document.getElementById('mSendCloud').addEventListener('click', function () {
+          closeModal();
+          finishWorkout(true);
+        });
+        document.getElementById('mSaveLocal').addEventListener('click', function () {
+          closeModal();
+          finishWorkout(false);
+        });
+      }
+
+      function openWorkoutDetailModal(workoutId) {
+        const sw = state.savedWorkouts.find(function (w) { return w.workoutId === workoutId; });
+        if (!sw) return;
+
+        let setsHtml = '';
+        (sw.exercises || []).forEach(function (ex) {
+          if (!ex.sets || ex.sets.length === 0) return;
+          const summary = ex.sets.map(function (s) { return s.weight + '×' + s.reps; }).join(', ');
+          setsHtml +=
+            '<div class="set-row">' +
+              '<div class="set-main" style="flex-direction:column;align-items:flex-start;gap:2px;">' +
+                '<div style="font-weight:700;font-size:14px;">' + escapeHtml(ex.activeExercise) + '</div>' +
+                '<div class="meta-text">' + escapeHtml(summary) + ' (' + escapeHtml(ex.unit || 'повт') + ')</div>' +
+              '</div>' +
+            '</div>';
+        });
+
+        const root = document.getElementById('modalRoot');
+        root.innerHTML =
+          '<div class="modal-sheet">' +
+            '<div class="card-row">' +
+              '<div>' +
+                '<div style="font-size:17px;font-weight:800;">' + escapeHtml(sw.program) + '</div>' +
+                '<div class="meta-text">' + escapeHtml(sw.date + ' ' + sw.time) + ' • ' + sw.setsCount + ' подх. • ' + sw.tonnage + ' кг</div>' +
+              '</div>' +
+              '<button id="mClose" class="icon-btn-sm">✕</button>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;">' + setsHtml + '</div>' +
+            '<div style="display:flex;gap:8px;">' +
+              (!sw.synced ? '<button id="mDetailSend" class="btn btn-success btn-full">☁ Отправить в облако</button>' : '<div class="badge badge-green" style="padding:10px 14px;width:100%;justify-content:center;">✓ Уже в Google Sheets</div>') +
+              '<button id="mDetailDelete" class="btn btn-danger">Удалить</button>' +
+            '</div>' +
+          '</div>';
+        root.classList.remove('hidden');
+
+        document.getElementById('mClose').addEventListener('click', closeModal);
+        const btnSend = document.getElementById('mDetailSend');
+        if (btnSend) {
+          btnSend.addEventListener('click', function () {
+            closeModal();
+            sendWorkoutToCloud(sw.workoutId);
+          });
+        }
+        document.getElementById('mDetailDelete').addEventListener('click', function () {
+          closeModal();
+          openConfirmModal(
+            'Удалить локальную запись?',
+            'Запись удалится только из памяти телефона (из Google Sheets уже отправленные данные не удаляются).',
+            'Удалить',
+            function () {
+              state.savedWorkouts = state.savedWorkouts.filter(function (w) { return w.workoutId !== sw.workoutId; });
+              saveState();
+              render();
+              showToast('Запись удалена');
+            },
+            true
+          );
+        });
+      }
+
+      function openAddExerciseModal() {
+        const root = document.getElementById('modalRoot');
+        root.innerHTML =
+          '<div class="modal-sheet">' +
+            '<div class="card-row">' +
+              '<div style="font-size:17px;font-weight:700;">Добавить упражнение</div>' +
+              '<button id="mClose" class="icon-btn-sm">✕</button>' +
+            '</div>' +
+            '<input id="exSearch" class="input" type="text" placeholder="Поиск или новое название...">' +
+            '<div id="exCatalogList" class="catalog-list"></div>' +
+            '<button id="btnAddCustomEx" class="btn btn-primary btn-full">+ Добавить как новое упражнение</button>' +
+          '</div>';
+        root.classList.remove('hidden');
+
+        const searchEl = document.getElementById('exSearch');
+        const listEl = document.getElementById('exCatalogList');
+
+        function renderCatalog(filter) {
+          const q = (filter || '').trim().toLowerCase();
+          const items = state.exercises.filter(function (name) {
+            return !q || name.toLowerCase().indexOf(q) !== -1;
+          });
+
+          if (items.length === 0) {
+            listEl.innerHTML = '<div class="meta-text" style="padding:8px;">Ничего не найдено — нажмите кнопку ниже, чтобы добавить своё.</div>';
+            return;
+          }
+
+          listEl.innerHTML = items.map(function (name) {
+            const progMatch = state.programs.find(function (p) { return p.exercise === name; });
+            const rem = getWeightReminder(name, progMatch ? progMatch.baseWeight : 0);
+            const wtText = rem.weight > 0 ? rem.weight + ' кг' : 'свой вес';
+            return '<button class="catalog-item" data-ex="' + escapeHtml(name) + '">' +
+              '<span>' + escapeHtml(name) + '</span>' +
+              '<span class="badge">' + escapeHtml(wtText) + '</span>' +
+            '</button>';
+          }).join('');
+
+          listEl.querySelectorAll('.catalog-item').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              addExerciseToActiveWorkout(btn.getAttribute('data-ex'));
+              closeModal();
+            });
+          });
+        }
+
+        searchEl.addEventListener('input', function () { renderCatalog(searchEl.value); });
+        document.getElementById('mClose').addEventListener('click', closeModal);
+        document.getElementById('btnAddCustomEx').addEventListener('click', function () {
+          const customName = searchEl.value.trim();
+          if (!customName) {
+            showToast('Введите название упражнения', 'error');
+            return;
+          }
+          if (state.exercises.indexOf(customName) === -1) {
+            state.exercises.push(customName);
+            state.exercises.sort();
+          }
+          addExerciseToActiveWorkout(customName);
+          closeModal();
+        });
+
+        renderCatalog('');
+        searchEl.focus();
+      }
+
+      function addExerciseToActiveWorkout(name) {
+        if (!state.activeWorkout) return;
+        const progMatch = state.programs.find(function (p) { return p.exercise === name; });
+        state.activeWorkout.exercises.push({
+          baseExercise: name,
+          activeExercise: name,
+          useAlternative: false,
+          alternative: progMatch ? (progMatch.alternative || '') : '',
+          targetSets: progMatch ? (Number(progMatch.targetSets) || 3) : 3,
+          targetReps: progMatch ? String(progMatch.targetReps || '12') : '12',
+          unit: progMatch ? (progMatch.unit || 'повт') : 'повт',
+          baseWeight: progMatch ? (Number(progMatch.baseWeight) || 0) : 0,
+          restSets: progMatch ? (progMatch.restSets || '02:00') : '02:00',
+          restExercise: progMatch ? (progMatch.restExercise || '02:00') : '02:00',
+          note: progMatch ? (progMatch.note || '') : '',
+          sets: []
+        });
+        saveState();
+        selectedExerciseIndex = state.activeWorkout.exercises.length - 1;
+        currentView = 'exercise';
+        render();
+      }
+
+      function openNewProgramModal() {
+        const root = document.getElementById('modalRoot');
+        root.innerHTML =
+          '<div class="modal-sheet">' +
+            '<div class="card-row">' +
+              '<div style="font-size:17px;font-weight:700;">Новая программа</div>' +
+              '<button id="mClose" class="icon-btn-sm">✕</button>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label" for="inpNewProgName">Название программы</label>' +
+              '<input id="inpNewProgName" class="input" type="text" placeholder="Например: Травма плеча / Программа В">' +
+            '</div>' +
+            '<button id="btnCreateProg" class="btn btn-primary btn-full">Создать</button>' +
+          '</div>';
+        root.classList.remove('hidden');
+
+        const inp = document.getElementById('inpNewProgName');
+        document.getElementById('mClose').addEventListener('click', closeModal);
+        document.getElementById('btnCreateProg').addEventListener('click', function () {
+          const name = inp.value.trim();
+          if (!name) {
+            showToast('Введите название программы', 'error');
+            return;
+          }
+          const exists = state.programs.some(function (p) { return p.program === name; });
+          if (exists) {
+            showToast('Программа с таким названием уже есть', 'error');
+            return;
+          }
+          state.programs.push({
+            program: name,
+            order: 1,
+            exercise: 'Разминка суставная / кардио',
+            targetSets: 1,
+            targetReps: '5',
+            unit: 'мин',
+            baseWeight: 0,
+            restSets: '00:00',
+            restExercise: '02:00',
+            alternative: '',
+            note: 'Не менее 5 мин'
+          });
+          state.programsDirty = true;
+          saveState();
+          closeModal();
+          editingProgramName = name;
+          currentView = 'editProgram';
+          render();
+        });
+        inp.focus();
+      }
+
+      function openEditProgramItemModal(progName, itemIndexInProg) {
+        const items = state.programs
+          .filter(function (p) { return p.program === progName; })
+          .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+        const isNew = itemIndexInProg == null;
+        const item = isNew ? {
+          program: progName,
+          order: items.length + 1,
+          exercise: '',
+          targetSets: 3,
+          targetReps: '12',
+          unit: 'повт',
+          baseWeight: 0,
+          restSets: '02:00',
+          restExercise: '02:00',
+          alternative: '',
+          note: ''
+        } : items[itemIndexInProg];
+
+        const root = document.getElementById('modalRoot');
+        root.innerHTML =
+          '<div class="modal-sheet">' +
+            '<div class="card-row">' +
+              '<div style="font-size:17px;font-weight:700;">' + (isNew ? 'Новое упражнение' : 'Редактировать упражнение') + '</div>' +
+              '<button id="mClose" class="icon-btn-sm">✕</button>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label" for="peName">Упражнение</label>' +
+              '<input id="peName" class="input" type="text" placeholder="Название упражнения" value="' + escapeHtml(item.exercise) + '">' +
+            '</div>' +
+            '<div class="field-row-3">' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="peSets">Подходы</label>' +
+                '<input id="peSets" class="input" type="number" min="1" value="' + escapeHtml(item.targetSets) + '">' +
+              '</div>' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="peReps">Повт / время</label>' +
+                '<input id="peReps" class="input" type="text" placeholder="12" value="' + escapeHtml(item.targetReps) + '">' +
+              '</div>' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="peUnit">Ед. изм.</label>' +
+                '<select id="peUnit" class="input">' +
+                  '<option value="повт"' + (item.unit === 'повт' ? ' selected' : '') + '>повт</option>' +
+                  '<option value="сек"' + (item.unit === 'сек' ? ' selected' : '') + '>сек</option>' +
+                  '<option value="мин"' + (item.unit === 'мин' ? ' selected' : '') + '>мин</option>' +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+            '<div class="field-row-3">' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="peWeight">Вес (кг)</label>' +
+                '<input id="peWeight" class="input" type="number" step="0.5" min="0" value="' + escapeHtml(item.baseWeight) + '">' +
+              '</div>' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="peRestS">Отдых подх.</label>' +
+                '<input id="peRestS" class="input" type="text" placeholder="02:00" value="' + escapeHtml(item.restSets) + '">' +
+              '</div>' +
+              '<div class="field-group">' +
+                '<label class="field-label" for="peRestE">Отдых упр.</label>' +
+                '<input id="peRestE" class="input" type="text" placeholder="02:00" value="' + escapeHtml(item.restExercise) + '">' +
+              '</div>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label" for="peAlt">Альтернатива при травме (необязательно)</label>' +
+              '<input id="peAlt" class="input" type="text" placeholder="Например: Отжимания с колен (3×15-20)" value="' + escapeHtml(item.alternative) + '">' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label" for="peNote">Заметка (необязательно)</label>' +
+              '<input id="peNote" class="input" type="text" placeholder="Например: 2 гантели по 13 кг" value="' + escapeHtml(item.note) + '">' +
+            '</div>' +
+            '<button id="btnSavePe" class="btn btn-primary btn-full">Сохранить упражнение</button>' +
+          '</div>';
+        root.classList.remove('hidden');
+
+        document.getElementById('mClose').addEventListener('click', closeModal);
+        document.getElementById('btnSavePe').addEventListener('click', function () {
+          const exName = document.getElementById('peName').value.trim();
+          if (!exName) {
+            showToast('Укажите название упражнения', 'error');
+            return;
+          }
+          const updated = {
+            program: progName,
+            order: item.order,
+            exercise: exName,
+            targetSets: Math.max(1, parseInt(document.getElementById('peSets').value, 10) || 1),
+            targetReps: document.getElementById('peReps').value.trim() || '12',
+            unit: document.getElementById('peUnit').value || 'повт',
+            baseWeight: Math.max(0, parseFloat(String(document.getElementById('peWeight').value).replace(',', '.')) || 0),
+            restSets: document.getElementById('peRestS').value.trim() || '02:00',
+            restExercise: document.getElementById('peRestE').value.trim() || '02:00',
+            alternative: document.getElementById('peAlt').value.trim(),
+            note: document.getElementById('peNote').value.trim()
+          };
+
+          const others = state.programs.filter(function (p) { return p.program !== progName; });
+          if (isNew) {
+            items.push(updated);
+          } else {
+            items[itemIndexInProg] = updated;
+          }
+          items.forEach(function (it, i) { it.order = i + 1; });
+
+          state.programs = others.concat(items);
+          state.exercises = extractExerciseNames(state.programs, state.lastWeights);
+          state.programsDirty = true;
+          saveState();
+          closeModal();
+          render();
+          showToast('Изменения сохранены локально');
+        });
+      }
+
+      /* ====== VIEWS ====== */
+      function render() {
+        const main = document.getElementById('mainContent');
+        const btnBack = document.getElementById('btnBack');
+        const topbarTitle = document.getElementById('topbarTitle');
+        const bottomBar = document.getElementById('bottomBar');
+        const bottomInner = document.getElementById('bottomBarInner');
+
+        bottomBar.classList.add('hidden');
+        bottomInner.innerHTML = '';
+
+        if (currentView === 'home') {
+          btnBack.classList.add('hidden');
+          topbarTitle.textContent = 'MagicFit';
+          renderHome(main);
+        } else if (currentView === 'workout') {
+          btnBack.classList.remove('hidden');
+          topbarTitle.textContent = state.activeWorkout ? state.activeWorkout.program : 'Тренировка';
+          renderWorkout(main, bottomBar, bottomInner);
+        } else if (currentView === 'exercise') {
+          btnBack.classList.remove('hidden');
+          topbarTitle.textContent = 'Подходы';
+          renderExercise(main, bottomBar, bottomInner);
+        } else if (currentView === 'settings') {
+          btnBack.classList.remove('hidden');
+          topbarTitle.textContent = 'Настройки';
+          renderSettings(main);
+        } else if (currentView === 'programs') {
+          btnBack.classList.remove('hidden');
+          topbarTitle.textContent = 'Редактор программ';
+          renderProgramsManager(main, bottomBar, bottomInner);
+        } else if (currentView === 'editProgram') {
+          btnBack.classList.remove('hidden');
+          topbarTitle.textContent = editingProgramName;
+          renderEditProgram(main, bottomBar, bottomInner);
+        }
+      }
+
+      function renderHome(main) {
+        const grouped = getGroupedPrograms();
+        const connected = Boolean((state.settings.apiUrl || '').trim());
+        const syncText = state.lastSyncAt
+          ? 'Синхр.: ' + new Date(state.lastSyncAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+          : (connected ? 'Нажмите ↻ для загрузки из таблицы' : 'Локальный режим (URL не задан)');
+        const unsyncedCount = state.savedWorkouts.filter(function (w) { return !w.synced; }).length;
+
+        let html = '';
+
+        html +=
+          '<div class="sync-status">' +
+            '<span><span class="dot ' + (connected ? 'dot-green' : 'dot-amber') + '"></span>' + escapeHtml(syncText) + '</span>' +
+            '<button id="btnQuickSettings" class="btn btn-secondary btn-sm">Облако</button>' +
+          '</div>';
+
+        if (state.activeWorkout) {
+          const w = state.activeWorkout;
+          const setsDone = totalSetsInWorkout(w);
+          html +=
+            '<div class="card card-highlight">' +
+              '<div class="card-row">' +
+                '<div>' +
+                  '<div class="badge badge-accent" style="margin-bottom:6px;">Идет тренировка</div>' +
+                  '<div class="program-name">' + escapeHtml(w.program) + '</div>' +
+                  '<div class="meta-text">Старт: ' + escapeHtml(w.date + ' ' + w.time) + ' • Подходов: ' + setsDone + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div style="display:flex;gap:8px;margin-top:12px;">' +
+                '<button id="btnResumeWorkout" class="btn btn-primary btn-full">Продолжить</button>' +
+                '<button id="btnDiscardWorkout" class="btn btn-danger">Сброс</button>' +
+              '</div>' +
+            '</div>';
+        }
+
+        html +=
+          '<div class="section-header">' +
+            '<div class="section-title">Программы тренировок</div>' +
+            '<button id="btnManagePrograms" class="btn btn-secondary btn-sm">Настроить' + (state.programsDirty ? ' •' : '') + '</button>' +
+          '</div>';
+
+        grouped.forEach(function (g) {
+          html +=
+            '<div class="card">' +
+              '<div class="card-row">' +
+                '<div>' +
+                  '<div class="program-name">' + escapeHtml(g.name) + '</div>' +
+                  '<div class="meta-text">' + g.items.length + ' упражнений</div>' +
+                '</div>' +
+                '<button class="btn btn-primary btn-sm btn-start-prog" data-prog="' + escapeHtml(g.name) + '">Начать</button>' +
+              '</div>' +
+            '</div>';
+        });
+
+        html += '<div class="section-header"><div class="section-title">Свободная тренировка</div></div>';
+        html +=
+          '<div class="card">' +
+            '<div class="card-row">' +
+              '<div>' +
+                '<div class="program-name">Свободный режим</div>' +
+                '<div class="meta-text">Свой набор упражнений (например, при травме)</div>' +
+              '</div>' +
+              '<button id="btnStartFree" class="btn btn-secondary btn-sm">Начать</button>' +
+            '</div>' +
+          '</div>';
+
+        if (state.savedWorkouts.length > 0) {
+          html +=
+            '<div class="section-header">' +
+              '<div class="section-title">История тренировок (' + state.savedWorkouts.length + ')</div>' +
+              (unsyncedCount > 1 ? '<button id="btnSendAll" class="btn btn-success btn-sm">Отправить все (' + unsyncedCount + ')</button>' : '') +
+            '</div>';
+          html += '<div style="display:flex;flex-direction:column;gap:8px;">';
+          state.savedWorkouts.slice(0, 10).forEach(function (sw) {
+            html +=
+              '<div class="history-item">' +
+                '<div class="history-main" data-wid="' + escapeHtml(sw.workoutId) + '">' +
+                  '<div style="font-weight:700;font-size:14px;">' + escapeHtml(sw.program) + '</div>' +
+                  '<div class="meta-text">' + escapeHtml(sw.date + ' ' + sw.time) + ' • ' + sw.setsCount + ' подх. • ' + sw.tonnage + ' кг</div>' +
+                '</div>' +
+                (sw.synced
+                  ? '<span class="badge badge-green">В облаке</span>'
+                  : '<button class="btn btn-success btn-sm btn-send-one" data-wid="' + escapeHtml(sw.workoutId) + '">☁ Отправить</button>') +
+              '</div>';
+          });
+          html += '</div>';
+        }
+
+        main.innerHTML = html;
+
+        document.getElementById('btnQuickSettings').addEventListener('click', function () {
+          currentView = 'settings';
+          render();
+        });
+
+        document.getElementById('btnManagePrograms').addEventListener('click', function () {
+          currentView = 'programs';
+          render();
+        });
+
+        if (state.activeWorkout) {
+          document.getElementById('btnResumeWorkout').addEventListener('click', function () {
+            currentView = 'workout';
+            render();
+          });
+          document.getElementById('btnDiscardWorkout').addEventListener('click', function () {
+            openConfirmModal(
+              'Сбросить текущую тренировку?',
+              'Все несохраненные подходы этой сессии будут удалены.',
+              'Сбросить',
+              function () {
+                state.activeWorkout = null;
+                saveState();
+                render();
+                showToast('Тренировка сброшена');
+              },
+              true
+            );
+          });
+        }
+
+        main.querySelectorAll('.btn-start-prog').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const prog = btn.getAttribute('data-prog');
+            if (state.activeWorkout) {
+              openConfirmModal(
+                'Начать новую тренировку?',
+                'Текущая незавершенная тренировка (' + state.activeWorkout.program + ') будет заменена.',
+                'Начать новую',
+                function () { startWorkout('Программа', prog); },
+                true
+              );
+            } else {
+              startWorkout('Программа', prog);
+            }
+          });
+        });
+
+        document.getElementById('btnStartFree').addEventListener('click', function () {
+          if (state.activeWorkout) {
+            openConfirmModal(
+              'Начать свободный режим?',
+              'Текущая незавершенная тренировка (' + state.activeWorkout.program + ') будет заменена.',
+              'Начать',
+              function () { startWorkout('Свободный', ''); },
+              true
+            );
+          } else {
+            startWorkout('Свободный', '');
+          }
+        });
+
+        const btnSendAll = document.getElementById('btnSendAll');
+        if (btnSendAll) {
+          btnSendAll.addEventListener('click', sendAllUnsyncedWorkouts);
+        }
+
+        main.querySelectorAll('.btn-send-one').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            sendWorkoutToCloud(btn.getAttribute('data-wid'));
+          });
+        });
+
+        main.querySelectorAll('.history-main').forEach(function (el) {
+          el.addEventListener('click', function () {
+            openWorkoutDetailModal(el.getAttribute('data-wid'));
+          });
+        });
+      }
+
+      function renderWorkout(main, bottomBar, bottomInner) {
+        const w = state.activeWorkout;
+        if (!w) {
+          currentView = 'home';
+          render();
+          return;
+        }
+
+        const totalEx = w.exercises.length;
+        const doneEx = w.exercises.filter(function (ex) { return ex.sets.length >= ex.targetSets; }).length;
+        const totalSets = totalSetsInWorkout(w);
+        const pct = totalEx > 0 ? Math.round((doneEx / totalEx) * 100) : 0;
+
+        let html =
+          '<div class="card">' +
+            '<div class="card-row">' +
+              '<div>' +
+                '<div style="font-weight:700;font-size:15px;">Прогресс: ' + doneEx + ' из ' + totalEx + ' упр.</div>' +
+                '<div class="meta-text">Подходов: ' + totalSets + ' • Тоннаж: ' + totalTonnageInWorkout(w) + ' кг</div>' +
+              '</div>' +
+              '<span class="badge badge-accent">' + escapeHtml(w.mode) + '</span>' +
+            '</div>' +
+            '<div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:' + pct + '%;"></div></div>' +
+          '</div>';
+
+        if (w.exercises.length === 0) {
+          html +=
+            '<div class="card" style="text-align:center;padding:24px 14px;">' +
+              '<div style="font-weight:700;margin-bottom:6px;">Список упражнений пуст</div>' +
+              '<div class="meta-text">Нажмите «+ Упражнение», чтобы добавить первое упражнение.</div>' +
+            '</div>';
+        } else {
+          w.exercises.forEach(function (ex, idx) {
+            const doneCount = ex.sets.length;
+            const isDone = doneCount >= ex.targetSets && doneCount > 0;
+            const isProg = doneCount > 0 && !isDone;
+            const rem = getWeightReminder(ex.activeExercise, ex.baseWeight);
+
+            let weightBadge = '';
+            if (rem.source === 'history') {
+              weightBadge = '<span class="badge badge-accent">Последний: ' + rem.weight + ' кг' + (rem.reps ? ' × ' + rem.reps : '') + '</span>';
+            } else if (rem.weight > 0) {
+              weightBadge = '<span class="badge badge-accent">Рабочий: ' + rem.weight + ' кг</span>';
+            } else {
+              weightBadge = '<span class="badge">Свой вес</span>';
+            }
+
+            html +=
+              '<div class="ex-card ' + (isDone ? 'done' : (isProg ? 'in-progress' : '')) + '">' +
+                '<div class="ex-header" data-idx="' + idx + '">' +
+                  '<span class="ex-num">' + (isDone ? '✓' : (idx + 1)) + '</span>' +
+                  '<div class="ex-title-wrap">' +
+                    '<div class="ex-title">' + escapeHtml(ex.activeExercise) + '</div>' +
+                    '<div class="badges">' +
+                      '<span class="badge">' + ex.targetSets + ' × ' + escapeHtml(ex.targetReps) + ' ' + escapeHtml(ex.unit) + '</span>' +
+                      weightBadge +
+                      (ex.restSets && ex.restSets !== '00:00' ? '<span class="badge">Отдых ' + escapeHtml(ex.restSets) + '</span>' : '') +
+                    '</div>' +
+                  '</div>' +
+                  '<span class="ex-progress-pill">' + doneCount + '/' + ex.targetSets + '</span>' +
+                '</div>';
+
+            if (ex.alternative) {
+              html +=
+                '<button class="alt-toggle ' + (ex.useAlternative ? 'active' : '') + '" data-alt-idx="' + idx + '">' +
+                  '<span>' + (ex.useAlternative ? '✓ Включена замена (нажмите, чтобы вернуть основу)' : '⚡ Травма? Заменить: ' + escapeHtml(ex.alternative)) + '</span>' +
+                '</button>';
+            }
+
+            html += '</div>';
+          });
+        }
+
+        main.innerHTML = html;
+
+        main.querySelectorAll('.ex-header').forEach(function (el) {
+          el.addEventListener('click', function () {
+            selectedExerciseIndex = Number(el.getAttribute('data-idx'));
+            currentView = 'exercise';
+            render();
+          });
+        });
+
+        main.querySelectorAll('.alt-toggle').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const idx = Number(btn.getAttribute('data-alt-idx'));
+            const ex = w.exercises[idx];
+            ex.useAlternative = !ex.useAlternative;
+            ex.activeExercise = ex.useAlternative ? parseAlternativeName(ex.alternative) : ex.baseExercise;
+            saveState();
+            render();
+          });
+        });
+
+        bottomBar.classList.remove('hidden');
+        bottomInner.innerHTML =
+          '<button id="btnAddEx" class="btn btn-secondary" style="flex:1;">+ Упражнение</button>' +
+          '<button id="btnFinishWorkout" class="btn btn-success" style="flex:1.2;">Завершить (' + totalSets + ')</button>';
+
+        document.getElementById('btnAddEx').addEventListener('click', openAddExerciseModal);
+        document.getElementById('btnFinishWorkout').addEventListener('click', openFinishWorkoutModal);
+      }
+
+      function renderExercise(main, bottomBar, bottomInner) {
+        const w = state.activeWorkout;
+        if (!w || !w.exercises[selectedExerciseIndex]) {
+          currentView = 'workout';
+          render();
+          return;
+        }
+
+        const ex = w.exercises[selectedExerciseIndex];
+        const rem = getWeightReminder(ex.activeExercise, ex.baseWeight);
+
+        const lastSet = ex.sets.length > 0 ? ex.sets[ex.sets.length - 1] : null;
+        const initWeight = lastSet ? lastSet.weight : rem.weight;
+        const initReps = lastSet ? lastSet.reps : (rem.reps || parseFirstNumber(ex.targetReps, 12));
+
+        let reminderHtml = '';
+        if (rem.source === 'history') {
+          reminderHtml = 'Последний рабочий вес: <strong>' + rem.weight + ' кг</strong>' +
+            (rem.reps ? ' × ' + rem.reps + ' ' + escapeHtml(ex.unit) : '') +
+            (rem.date ? ' (' + escapeHtml(rem.date) + ')' : '') +
+            (rem.record ? ' • Рекорд: ' + rem.record + ' кг' : '');
+        } else if (rem.weight > 0) {
+          reminderHtml = 'Базовый рабочий вес: <strong>' + rem.weight + ' кг</strong>';
+        } else {
+          reminderHtml = 'Упражнение со своим весом (0 кг)';
+        }
+
+        let html =
+          '<div class="card">' +
+            '<div style="font-size:18px;font-weight:800;margin-bottom:6px;">' + (selectedExerciseIndex + 1) + '. ' + escapeHtml(ex.activeExercise) + '</div>' +
+            '<div class="badges" style="margin-top:0;">' +
+              '<span class="badge">Цель: ' + ex.targetSets + ' × ' + escapeHtml(ex.targetReps) + ' ' + escapeHtml(ex.unit) + '</span>' +
+              '<span class="badge">Отдых: ' + escapeHtml(ex.restSets) + ' / ' + escapeHtml(ex.restExercise) + '</span>' +
+            '</div>' +
+            (ex.note ? '<div class="meta-text" style="margin-top:8px;">💡 ' + escapeHtml(ex.note) + '</div>' : '') +
+            '<div class="badge badge-accent" style="margin-top:10px;border-radius:10px;padding:7px 10px;width:100%;justify-content:flex-start;">' + reminderHtml + '</div>' +
+          '</div>';
+
+        html +=
+          '<div class="card" style="display:flex;flex-direction:column;gap:14px;">' +
+            '<div class="field-group">' +
+              '<div class="field-label"><span>Вес (кг)</span><span>Подход #' + (ex.sets.length + 1) + '</span></div>' +
+              '<div class="stepper-row">' +
+                '<button id="wMinus1" class="step-btn">-1</button>' +
+                '<button id="wMinusHalf" class="step-btn step-btn-sm">-0.5</button>' +
+                '<input id="inpWeight" class="input num-input" type="number" step="0.5" min="0" inputmode="decimal" value="' + initWeight + '">' +
+                '<button id="wPlusHalf" class="step-btn step-btn-sm">+0.5</button>' +
+                '<button id="wPlus1" class="step-btn">+1</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<div class="field-label"><span>Количество (' + escapeHtml(ex.unit) + ')</span></div>' +
+              '<div class="stepper-row-3">' +
+                '<button id="rMinus1" class="step-btn">−1</button>' +
+                '<input id="inpReps" class="input num-input" type="number" step="1" min="1" inputmode="numeric" value="' + initReps + '">' +
+                '<button id="rPlus1" class="step-btn">+1</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<input id="inpSetNote" class="input" type="text" placeholder="Заметка к подходу (необязательно)">' +
+            '</div>' +
+            '<button id="btnLogSet" class="btn btn-primary btn-full">+ Записать подход #' + (ex.sets.length + 1) + '</button>' +
+          '</div>';
+
+        html += '<div class="section-header"><div class="section-title">Выполненные подходы (' + ex.sets.length + ' / ' + ex.targetSets + ')</div></div>';
+        if (ex.sets.length === 0) {
+          html += '<div class="meta-text" style="padding:4px 2px;">Пока нет записанных подходов.</div>';
+        } else {
+          html += '<div style="display:flex;flex-direction:column;gap:8px;">';
+          ex.sets.forEach(function (s, sIdx) {
+            html +=
+              '<div class="set-row">' +
+                '<div class="set-main">' +
+                  '<span class="set-idx">#' + (sIdx + 1) + '</span>' +
+                  '<span class="set-val">' + s.weight + ' кг × ' + s.reps + ' ' + escapeHtml(ex.unit) + '</span>' +
+                  (s.note ? '<div class="set-note">' + escapeHtml(s.note) + '</div>' : '') +
+                '</div>' +
+                '<button class="del-set-btn" data-sidx="' + sIdx + '" aria-label="Удалить подход">×</button>' +
+              '</div>';
+          });
+          html += '</div>';
+        }
+
+        main.innerHTML = html;
+
+        const inpWeight = document.getElementById('inpWeight');
+        const inpReps = document.getElementById('inpReps');
+        const inpNote = document.getElementById('inpSetNote');
+
+        function adjustWeight(delta) {
+          const cur = parseFloat(String(inpWeight.value).replace(',', '.')) || 0;
+          inpWeight.value = Math.max(0, Math.round((cur + delta) * 10) / 10);
+        }
+
+        function adjustReps(delta) {
+          const cur = parseInt(inpReps.value, 10) || 0;
+          inpReps.value = Math.max(1, cur + delta);
+        }
+
+        document.getElementById('wMinus1').addEventListener('click', function () { adjustWeight(-1); });
+        document.getElementById('wMinusHalf').addEventListener('click', function () { adjustWeight(-0.5); });
+        document.getElementById('wPlusHalf').addEventListener('click', function () { adjustWeight(0.5); });
+        document.getElementById('wPlus1').addEventListener('click', function () { adjustWeight(1); });
+        document.getElementById('rMinus1').addEventListener('click', function () { adjustReps(-1); });
+        document.getElementById('rPlus1').addEventListener('click', function () { adjustReps(1); });
+
+        document.getElementById('btnLogSet').addEventListener('click', function () {
+          const wt = parseFloat(String(inpWeight.value).replace(',', '.'));
+          const rp = parseInt(inpReps.value, 10);
+          if (isNaN(wt) || wt < 0) {
+            showToast('Укажите корректный вес (0 или больше)', 'error');
+            return;
+          }
+          if (isNaN(rp) || rp <= 0) {
+            showToast('Укажите количество повторений', 'error');
+            return;
+          }
+          ex.sets.push({
+            setNumber: ex.sets.length + 1,
+            weight: Math.round(wt * 10) / 10,
+            reps: rp,
+            note: inpNote.value.trim()
+          });
+          saveState();
+          showToast('Подход #' + ex.sets.length + ' записан', 'success');
+          render();
+        });
+
+        main.querySelectorAll('.del-set-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const sIdx = Number(btn.getAttribute('data-sidx'));
+            ex.sets.splice(sIdx, 1);
+            ex.sets.forEach(function (s, i) { s.setNumber = i + 1; });
+            saveState();
+            render();
+          });
+        });
+
+        bottomBar.classList.remove('hidden');
+        const hasPrev = selectedExerciseIndex > 0;
+        const hasNext = selectedExerciseIndex < w.exercises.length - 1;
+        bottomInner.innerHTML =
+          '<button id="btnToList" class="btn btn-secondary" style="flex:1;">← Список</button>' +
+          (hasPrev ? '<button id="btnPrevEx" class="btn btn-secondary">‹</button>' : '') +
+          (hasNext ? '<button id="btnNextEx" class="btn btn-primary" style="flex:1.2;">Следующее →</button>' : '<button id="btnDoneEx" class="btn btn-success" style="flex:1.2;">К итогу ✓</button>');
+
+        document.getElementById('btnToList').addEventListener('click', function () {
+          currentView = 'workout';
+          render();
+        });
+        if (hasPrev) {
+          document.getElementById('btnPrevEx').addEventListener('click', function () {
+            selectedExerciseIndex -= 1;
+            render();
+          });
+        }
+        if (hasNext) {
+          document.getElementById('btnNextEx').addEventListener('click', function () {
+            selectedExerciseIndex += 1;
+            render();
+          });
+        } else {
+          document.getElementById('btnDoneEx').addEventListener('click', function () {
+            currentView = 'workout';
+            render();
+          });
+        }
+      }
+
+      function renderProgramsManager(main, bottomBar, bottomInner) {
+        const grouped = getGroupedPrograms();
+        let html =
+          '<div class="meta-text">Меняйте программы здесь или прямо в Google Sheets. После правок в приложении нажмите «Сохранить в облако».</div>';
+
+        grouped.forEach(function (g) {
+          html +=
+            '<div class="card">' +
+              '<div class="card-row">' +
+                '<div>' +
+                  '<div class="program-name">' + escapeHtml(g.name) + '</div>' +
+                  '<div class="meta-text">' + g.items.length + ' упражнений</div>' +
+                '</div>' +
+                '<div style="display:flex;gap:6px;">' +
+                  '<button class="btn btn-secondary btn-sm btn-edit-prog" data-prog="' + escapeHtml(g.name) + '">Открыть</button>' +
+                  '<button class="btn btn-danger btn-sm btn-del-prog" data-prog="' + escapeHtml(g.name) + '">✕</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        });
+
+        main.innerHTML = html;
+
+        main.querySelectorAll('.btn-edit-prog').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            editingProgramName = btn.getAttribute('data-prog');
+            currentView = 'editProgram';
+            render();
+          });
+        });
+
+        main.querySelectorAll('.btn-del-prog').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const prog = btn.getAttribute('data-prog');
+            openConfirmModal(
+              'Удалить программу «' + prog + '»?',
+              'Все упражнения этой программы будут удалены (история выполненных тренировок сохранится).',
+              'Удалить',
+              function () {
+                state.programs = state.programs.filter(function (p) { return p.program !== prog; });
+                state.programsDirty = true;
+                saveState();
+                render();
+                showToast('Программа удалена локально');
+              },
+              true
+            );
+          });
+        });
+
+        bottomBar.classList.remove('hidden');
+        bottomInner.innerHTML =
+          '<button id="btnNewProgram" class="btn btn-secondary" style="flex:1;">+ Программа</button>' +
+          '<button id="btnSaveProgsCloud" class="btn btn-success" style="flex:1.3;">☁ Сохранить в облако' + (state.programsDirty ? ' •' : '') + '</button>';
+
+        document.getElementById('btnNewProgram').addEventListener('click', openNewProgramModal);
+        document.getElementById('btnSaveProgsCloud').addEventListener('click', saveProgramsToCloud);
+      }
+
+      function renderEditProgram(main, bottomBar, bottomInner) {
+        const items = state.programs
+          .filter(function (p) { return p.program === editingProgramName; })
+          .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+
+        let html = '';
+        if (items.length === 0) {
+          html += '<div class="card"><div class="meta-text">В программе пока нет упражнений.</div></div>';
+        } else {
+          items.forEach(function (it, idx) {
+            html +=
+              '<div class="prog-edit-row">' +
+                '<div style="flex:1;min-width:0;cursor:pointer;" class="pe-open" data-idx="' + idx + '">' +
+                  '<div style="font-weight:700;font-size:14px;">' + (idx + 1) + '. ' + escapeHtml(it.exercise) + '</div>' +
+                  '<div class="meta-text">' + it.targetSets + ' × ' + escapeHtml(it.targetReps) + ' ' + escapeHtml(it.unit) +
+                    (it.baseWeight > 0 ? ' • ' + it.baseWeight + ' кг' : '') +
+                    ' • отдых ' + escapeHtml(it.restSets) + '</div>' +
+                '</div>' +
+                '<div class="prog-edit-actions">' +
+                  '<button class="icon-btn-sm pe-up" data-idx="' + idx + '"' + (idx === 0 ? ' disabled' : '') + '>↑</button>' +
+                  '<button class="icon-btn-sm pe-down" data-idx="' + idx + '"' + (idx === items.length - 1 ? ' disabled' : '') + '>↓</button>' +
+                  '<button class="del-set-btn pe-del" data-idx="' + idx + '">×</button>' +
+                '</div>' +
+              '</div>';
+          });
+        }
+
+        main.innerHTML = html;
+
+        function moveItem(idx, delta) {
+          const target = idx + delta;
+          if (target < 0 || target >= items.length) return;
+          const temp = items[idx];
+          items[idx] = items[target];
+          items[target] = temp;
+          items.forEach(function (it, i) { it.order = i + 1; });
+          const others = state.programs.filter(function (p) { return p.program !== editingProgramName; });
+          state.programs = others.concat(items);
+          state.programsDirty = true;
+          saveState();
+          render();
+        }
+
+        main.querySelectorAll('.pe-open').forEach(function (el) {
+          el.addEventListener('click', function () {
+            openEditProgramItemModal(editingProgramName, Number(el.getAttribute('data-idx')));
+          });
+        });
+        main.querySelectorAll('.pe-up').forEach(function (btn) {
+          btn.addEventListener('click', function () { moveItem(Number(btn.getAttribute('data-idx')), -1); });
+        });
+        main.querySelectorAll('.pe-down').forEach(function (btn) {
+          btn.addEventListener('click', function () { moveItem(Number(btn.getAttribute('data-idx')), 1); });
+        });
+        main.querySelectorAll('.pe-del').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const idx = Number(btn.getAttribute('data-idx'));
+            items.splice(idx, 1);
+            items.forEach(function (it, i) { it.order = i + 1; });
+            const others = state.programs.filter(function (p) { return p.program !== editingProgramName; });
+            state.programs = others.concat(items);
+            state.programsDirty = true;
+            saveState();
+            render();
+          });
+        });
+
+        bottomBar.classList.remove('hidden');
+        bottomInner.innerHTML =
+          '<button id="btnAddProgEx" class="btn btn-secondary" style="flex:1;">+ Упражнение</button>' +
+          '<button id="btnSaveProgCloud2" class="btn btn-success" style="flex:1.3;">☁ Сохранить в облако' + (state.programsDirty ? ' •' : '') + '</button>';
+
+        document.getElementById('btnAddProgEx').addEventListener('click', function () {
+          openEditProgramItemModal(editingProgramName, null);
+        });
+        document.getElementById('btnSaveProgCloud2').addEventListener('click', saveProgramsToCloud);
+      }
+
+      function renderSettings(main) {
+        main.innerHTML =
+          '<div class="card" style="display:flex;flex-direction:column;gap:14px;">' +
+            '<div style="font-size:17px;font-weight:700;">Подключение к Google Sheets</div>' +
+            '<div class="meta-text">Вставьте URL развернутого веб-приложения Apps Script (заканчивается на <code>/exec</code>) и ваш пароль <code>API_TOKEN</code>.</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label" for="inpApiUrl">URL веб-приложения (Apps Script)</label>' +
+              '<input id="inpApiUrl" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + escapeHtml(state.settings.apiUrl || '') + '">' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label" for="inpApiToken">Ключ доступа (API_TOKEN)</label>' +
+              '<input id="inpApiToken" class="input" type="password" placeholder="Оставьте пустым, если не задавали" value="' + escapeHtml(state.settings.apiToken || '') + '">' +
+            '</div>' +
+            '<button id="btnSaveSettings" class="btn btn-primary btn-full">Сохранить и проверить связь</button>' +
+          '</div>';
+
+        document.getElementById('btnSaveSettings').addEventListener('click', function () {
+          state.settings.apiUrl = document.getElementById('inpApiUrl').value.trim();
+          state.settings.apiToken = document.getElementById('inpApiToken').value.trim();
+          saveState();
+          if (state.settings.apiUrl) {
+            syncFromCloud();
+          } else {
+            showToast('Настройки сохранены (локальный режим)');
+            currentView = 'home';
+            render();
+          }
+        });
+      }
+
+      /* ====== GLOBAL EVENTS ====== */
+      document.getElementById('btnBack').addEventListener('click', function () {
+        if (currentView === 'exercise') {
+          currentView = 'workout';
+        } else if (currentView === 'editProgram') {
+          currentView = 'programs';
+        } else {
+          currentView = 'home';
+        }
+        render();
+      });
+
+      document.getElementById('btnSync').addEventListener('click', syncFromCloud);
+      document.getElementById('btnSettings').addEventListener('click', function () {
+        currentView = currentView === 'settings' ? 'home' : 'settings';
+        render();
+      });
+
+      document.getElementById('modalRoot').addEventListener('click', function (e) {
+        if (e.target === document.getElementById('modalRoot')) closeModal();
+      });
+
+      render();
+
+      // Регистрация Service Worker для офлайн-работы и установки PWA на Android
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function () {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
