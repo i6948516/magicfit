@@ -916,10 +916,10 @@
       let toastTimer = null;
       let isBusy = false;
 
-      /* ====== REST TIMER + BACKGROUND AUDIO & NOTIFICATION ENGINE ====== */
+      /* ====== REST TIMER + BAKED AUDIO TRACK ENGINE ====== */
       let bgAudio = null;
-      let silenceUrl = null;
-      let chimeUrl = null;
+      let currentTrackUrl = null;
+      let testChimeUrl = null;
       let timerState = {
         active: false,
         finished: false,
@@ -929,79 +929,100 @@
         intervalId: null
       };
 
-      function buildWavUrl(durationSec, sampleFn) {
+      function buildTimerWavUrl(delaySec) {
         const sampleRate = 8000;
-        const numSamples = Math.floor(sampleRate * durationSec);
-        const buffer = new ArrayBuffer(44 + numSamples * 2);
+        const chimeDur = 0.9;
+        const safeDelay = Math.max(0, Math.min(600, delaySec));
+        const totalSamples = Math.floor(sampleRate * (safeDelay + chimeDur));
+        const buffer = new ArrayBuffer(44 + totalSamples);
         const view = new DataView(buffer);
+        const bytes = new Uint8Array(buffer);
+
         function writeStr(offset, str) {
           for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
         }
+
         writeStr(0, 'RIFF');
-        view.setUint32(4, 36 + numSamples * 2, true);
+        view.setUint32(4, 36 + totalSamples, true);
         writeStr(8, 'WAVE');
         writeStr(12, 'fmt ');
         view.setUint32(16, 16, true);
         view.setUint16(20, 1, true);
         view.setUint16(22, 1, true);
         view.setUint32(24, sampleRate, true);
-        view.setUint32(28, sampleRate * 2, true);
-        view.setUint16(32, 2, true);
-        view.setUint16(34, 16, true);
+        view.setUint32(28, sampleRate, true);
+        view.setUint16(32, 1, true);
+        view.setUint16(34, 8, true);
         writeStr(36, 'data');
-        view.setUint32(40, numSamples * 2, true);
-        for (let i = 0; i < numSamples; i++) {
-          const val = Math.max(-1, Math.min(1, sampleFn(i / sampleRate)));
-          view.setInt16(44 + i * 2, Math.round(val * 32767), true);
+        view.setUint32(40, totalSamples, true);
+
+        // Заполняем тишиной (128 = ноль для 8-bit unsigned PCM)
+        bytes.fill(128, 44);
+
+        // Записываем трёхтоновый сигнал в самый конец трека
+        const notes = [
+          { freq: 880, start: 0.0, dur: 0.16 },
+          { freq: 880, start: 0.24, dur: 0.16 },
+          { freq: 1174.66, start: 0.48, dur: 0.34 }
+        ];
+        const chimeOffset = Math.floor(sampleRate * safeDelay);
+        const chimeSamples = totalSamples - chimeOffset;
+
+        for (let i = 0; i < chimeSamples; i++) {
+          const t = i / sampleRate;
+          let sample = 0;
+          for (let j = 0; j < notes.length; j++) {
+            const n = notes[j];
+            if (t >= n.start && t <= n.start + n.dur) {
+              const lt = t - n.start;
+              const env = Math.min(1, lt / 0.015) * Math.max(0, 1 - lt / n.dur);
+              sample = Math.sin(2 * Math.PI * n.freq * lt) * 0.85 * env;
+              break;
+            }
+          }
+          bytes[44 + chimeOffset + i] = Math.max(0, Math.min(255, Math.round(128 + sample * 127)));
         }
+
         return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
       }
 
-      function ensureAudioAssets() {
-        if (!silenceUrl) {
-          silenceUrl = buildWavUrl(1.0, function () { return 0; });
-        }
-        if (!chimeUrl) {
-          chimeUrl = buildWavUrl(0.9, function (t) {
-            const notes = [
-              { freq: 880, start: 0.0, dur: 0.16 },
-              { freq: 880, start: 0.24, dur: 0.16 },
-              { freq: 1174.66, start: 0.48, dur: 0.34 }
-            ];
-            for (let i = 0; i < notes.length; i++) {
-              const n = notes[i];
-              if (t >= n.start && t <= n.start + n.dur) {
-                const lt = t - n.start;
-                const env = Math.min(1, lt / 0.015) * Math.max(0, 1 - lt / n.dur);
-                return Math.sin(2 * Math.PI * n.freq * lt) * 0.65 * env;
-              }
-            }
-            return 0;
-          });
-        }
+      function ensureAudioElement() {
         if (!bgAudio) {
           bgAudio = new Audio();
           bgAudio.setAttribute('playsinline', '');
+          bgAudio.addEventListener('ended', function () {
+            if (timerState.active && !timerState.finished) {
+              tickRestTimer();
+            }
+          });
         }
       }
 
       function unlockAudio() {
         try {
-          ensureAudioAssets();
+          ensureAudioElement();
           if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
             Notification.requestPermission().catch(function () {});
           }
         } catch (e) {}
       }
 
-      function startKeepAliveAudio() {
+      function startBakedAudio(delaySec) {
+        if (!state.settings.timerSound) return;
         try {
-          ensureAudioAssets();
+          ensureAudioElement();
           bgAudio.pause();
-          bgAudio.src = silenceUrl;
-          bgAudio.loop = true;
-          bgAudio.volume = 0.01;
+          if (currentTrackUrl) {
+            URL.revokeObjectURL(currentTrackUrl);
+            currentTrackUrl = null;
+          }
+          currentTrackUrl = buildTimerWavUrl(delaySec);
+          bgAudio.src = currentTrackUrl;
+          bgAudio.loop = false;
+          bgAudio.volume = 1.0;
+          bgAudio.currentTime = 0;
           bgAudio.play().catch(function () {});
+
           if ('mediaSession' in navigator) {
             navigator.mediaSession.metadata = new MediaMetadata({
               title: timerState.label || 'Таймер отдыха',
@@ -1011,11 +1032,15 @@
         } catch (e) {}
       }
 
-      function stopKeepAliveAudio() {
+      function stopBakedAudio() {
         try {
-          if (bgAudio && bgAudio.loop) {
+          if (bgAudio) {
             bgAudio.pause();
-            bgAudio.loop = false;
+            bgAudio.currentTime = 0;
+          }
+          if (currentTrackUrl) {
+            URL.revokeObjectURL(currentTrackUrl);
+            currentTrackUrl = null;
           }
         } catch (e) {}
       }
@@ -1046,12 +1071,11 @@
             navigator.vibrate([220, 100, 220, 100, 380]);
           }
         } catch (e) {}
-        showTimerNotification();
         try {
-          ensureAudioAssets();
+          ensureAudioElement();
+          if (!testChimeUrl) testChimeUrl = buildTimerWavUrl(0);
           bgAudio.pause();
-          bgAudio.loop = false;
-          bgAudio.src = chimeUrl;
+          bgAudio.src = testChimeUrl;
           bgAudio.volume = 1.0;
           bgAudio.currentTime = 0;
           bgAudio.play().catch(function () {});
@@ -1083,7 +1107,7 @@
           clearInterval(timerState.intervalId);
           timerState.intervalId = null;
         }
-        stopKeepAliveAudio();
+        stopBakedAudio();
         timerState.active = false;
         timerState.finished = false;
         renderTimerBar();
@@ -1102,7 +1126,7 @@
         timerState.label = label || 'Отдых';
         timerState.totalSec = sec;
         timerState.endAt = Date.now() + sec * 1000;
-        startKeepAliveAudio();
+        startBakedAudio(sec);
         timerState.intervalId = setInterval(tickRestTimer, 250);
         renderTimerBar();
       }
@@ -1117,11 +1141,13 @@
         const nextEnd = timerState.endAt + deltaSec * 1000;
         if (nextEnd <= now) {
           timerState.endAt = now;
+          playTimerChime();
           tickRestTimer();
         } else {
           timerState.endAt = nextEnd;
           const newRem = Math.ceil((nextEnd - now) / 1000);
           if (newRem > timerState.totalSec) timerState.totalSec = newRem;
+          startBakedAudio(newRem);
           renderTimerBar();
         }
       }
@@ -1135,7 +1161,12 @@
             clearInterval(timerState.intervalId);
             timerState.intervalId = null;
           }
-          playTimerChime();
+          try {
+            if (state.settings.timerSound && navigator.vibrate) {
+              navigator.vibrate([220, 100, 220, 100, 380]);
+            }
+          } catch (e) {}
+          showTimerNotification();
           renderTimerBar();
         } else {
           renderTimerBar();
