@@ -464,8 +464,8 @@
 
     .stepper-row {
       display: grid;
-      grid-template-columns: 48px 48px 1fr 48px 48px;
-      gap: 6px;
+      grid-template-columns: 40px 42px minmax(76px, 1fr) 42px 40px;
+      gap: 4px;
       align-items: center;
     }
 
@@ -495,10 +495,18 @@
 
     .num-input {
       text-align: center;
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 800;
-      padding: 10px 6px;
+      padding: 10px 2px;
       height: 48px;
+      min-width: 0;
+      -moz-appearance: textfield;
+    }
+
+    .num-input::-webkit-outer-spin-button,
+    .num-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
     }
 
     /* Logged sets list */
@@ -798,7 +806,7 @@
 
     .timer-progress {
       width: 100%;
-      height: 5px;
+      height: 10px;
       background: rgba(15, 23, 42, 0.6);
       border-radius: 999px;
       overflow: hidden;
@@ -806,7 +814,7 @@
 
     .timer-progress-fill {
       height: 100%;
-      background: var(--accent);
+      background: #f97316;
       border-radius: 999px;
       transition: width 0.25s linear;
     }
@@ -834,6 +842,26 @@
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
+    }
+
+    .ex-timer-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      border: 1px solid rgba(249, 115, 22, 0.5);
+      border-radius: 12px;
+    }
+
+    .ex-timer-clock {
+      font-size: 26px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #fb923c;
+      flex: 1;
+      text-align: center;
     }
   </style>
 </head>
@@ -926,7 +954,8 @@
         label: '',
         totalSec: 0,
         endAt: 0,
-        intervalId: null
+        intervalId: null,
+        autoCloseId: null
       };
 
       function buildTimerWavUrl(delaySec) {
@@ -1107,6 +1136,10 @@
           clearInterval(timerState.intervalId);
           timerState.intervalId = null;
         }
+        if (timerState.autoCloseId) {
+          clearTimeout(timerState.autoCloseId);
+          timerState.autoCloseId = null;
+        }
         stopBakedAudio();
         timerState.active = false;
         timerState.finished = false;
@@ -1120,6 +1153,10 @@
         if (timerState.intervalId) {
           clearInterval(timerState.intervalId);
           timerState.intervalId = null;
+        }
+        if (timerState.autoCloseId) {
+          clearTimeout(timerState.autoCloseId);
+          timerState.autoCloseId = null;
         }
         timerState.active = true;
         timerState.finished = false;
@@ -1161,6 +1198,12 @@
             clearInterval(timerState.intervalId);
             timerState.intervalId = null;
           }
+          if (timerState.autoCloseId) clearTimeout(timerState.autoCloseId);
+          timerState.autoCloseId = setTimeout(function () {
+            if (timerState.active && timerState.finished) {
+              stopRestTimer();
+            }
+          }, 5000);
           try {
             if (state.settings.timerSound && navigator.vibrate) {
               navigator.vibrate([220, 100, 220, 100, 380]);
@@ -1235,6 +1278,12 @@
         if (bMute) bMute.addEventListener('click', function () {
           state.settings.timerSound = !state.settings.timerSound;
           saveState();
+          if (!state.settings.timerSound) {
+            stopBakedAudio();
+          } else if (timerState.active && !timerState.finished) {
+            const rem = Math.max(1, Math.ceil((timerState.endAt - Date.now()) / 1000));
+            startBakedAudio(rem);
+          }
           renderTimerBar();
         });
         if (bStop) bStop.addEventListener('click', stopRestTimer);
@@ -1246,6 +1295,78 @@
           tickRestTimer();
         }
       });
+
+      /* ====== EXERCISE COUNTDOWN TIMER (ДЛЯ УПРАЖНЕНИЙ В СЕК) ====== */
+      let exAudioCtx = null;
+      let exTimer = {
+        running: false,
+        remSec: 0,
+        endAt: 0,
+        intervalId: null,
+        lastBeepSec: null
+      };
+
+      function playExBeep(isFinal) {
+        if (!state.settings.timerSound) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!exAudioCtx) exAudioCtx = new AC();
+          if (exAudioCtx.state === 'suspended') exAudioCtx.resume().catch(function () {});
+          const now = exAudioCtx.currentTime;
+          const osc = exAudioCtx.createOscillator();
+          const gain = exAudioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(isFinal ? 1320 : 880, now);
+          const dur = isFinal ? 0.35 : 0.12;
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.4, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(exAudioCtx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        } catch (e) {}
+        if (isFinal) {
+          try { if (navigator.vibrate) navigator.vibrate([200, 80, 200]); } catch (e) {}
+        }
+      }
+
+      function stopExTimer() {
+        if (exTimer.intervalId) {
+          clearInterval(exTimer.intervalId);
+          exTimer.intervalId = null;
+        }
+        exTimer.running = false;
+        exTimer.lastBeepSec = null;
+      }
+
+      function updateExTimerUI() {
+        const disp = document.getElementById('exTimerDisplay');
+        const btn = document.getElementById('btnExTimerToggle');
+        if (disp) disp.textContent = formatMMSS(exTimer.remSec);
+        if (btn) btn.textContent = exTimer.running ? '⏸ Пауза' : '▶ Старт';
+      }
+
+      function tickExTimer() {
+        if (!exTimer.running) return;
+        const remMs = exTimer.endAt - Date.now();
+        const remSec = Math.max(0, Math.ceil(remMs / 1000));
+        exTimer.remSec = remSec;
+
+        if (remSec <= 3 && remSec >= 1 && exTimer.lastBeepSec !== remSec) {
+          exTimer.lastBeepSec = remSec;
+          playExBeep(false);
+        }
+
+        if (remMs <= 0) {
+          stopExTimer();
+          exTimer.remSec = 0;
+          playExBeep(true);
+          showToast('Время подхода вышло!', 'success');
+        }
+        updateExTimerUI();
+      }
 
       function loadState() {
         const fallback = {
@@ -2057,6 +2178,7 @@
 
       /* ====== VIEWS ====== */
       function render() {
+        stopExTimer();
         const main = document.getElementById('mainContent');
         const btnBack = document.getElementById('btnBack');
         const topbarTitle = document.getElementById('topbarTitle');
@@ -2431,6 +2553,13 @@
                 '<button id="rPlus1" class="step-btn">+1</button>' +
               '</div>' +
             '</div>' +
+            (ex.unit === 'сек'
+              ? '<div class="ex-timer-box">' +
+                  '<button id="btnExTimerToggle" class="btn btn-primary btn-sm" style="min-width:105px;">▶ Старт</button>' +
+                  '<div id="exTimerDisplay" class="ex-timer-clock">' + formatMMSS(initReps) + '</div>' +
+                  '<button id="btnExTimerReset" class="icon-btn-sm" title="Сброс">↺</button>' +
+                '</div>'
+              : '') +
             '<div class="field-group">' +
               '<input id="inpSetNote" class="input" type="text" placeholder="Заметка к подходу (необязательно)">' +
             '</div>' +
@@ -2488,6 +2617,54 @@
         document.getElementById('wPlus1').addEventListener('click', function () { adjustWeight(1); });
         document.getElementById('rMinus1').addEventListener('click', function () { adjustReps(-1); });
         document.getElementById('rPlus1').addEventListener('click', function () { adjustReps(1); });
+
+        if (ex.unit === 'сек') {
+          exTimer.remSec = parseInt(inpReps.value, 10) || 60;
+          const btnToggle = document.getElementById('btnExTimerToggle');
+          const btnReset = document.getElementById('btnExTimerReset');
+
+          function syncIdleExTimer() {
+            if (!exTimer.running) {
+              exTimer.remSec = Math.max(1, parseInt(inpReps.value, 10) || 1);
+              updateExTimerUI();
+            }
+          }
+
+          inpReps.addEventListener('input', syncIdleExTimer);
+          document.getElementById('rMinus1').addEventListener('click', syncIdleExTimer);
+          document.getElementById('rPlus1').addEventListener('click', syncIdleExTimer);
+
+          if (btnToggle) {
+            btnToggle.addEventListener('click', function () {
+              if (exTimer.running) {
+                exTimer.remSec = Math.max(0, Math.ceil((exTimer.endAt - Date.now()) / 1000));
+                stopExTimer();
+                updateExTimerUI();
+              } else {
+                const startVal = exTimer.remSec > 0 ? exTimer.remSec : (parseInt(inpReps.value, 10) || 60);
+                try {
+                  const AC = window.AudioContext || window.webkitAudioContext;
+                  if (AC && !exAudioCtx) exAudioCtx = new AC();
+                  if (exAudioCtx && exAudioCtx.state === 'suspended') exAudioCtx.resume().catch(function () {});
+                } catch (e) {}
+                exTimer.remSec = startVal;
+                exTimer.endAt = Date.now() + startVal * 1000;
+                exTimer.running = true;
+                exTimer.lastBeepSec = null;
+                exTimer.intervalId = setInterval(tickExTimer, 200);
+                updateExTimerUI();
+              }
+            });
+          }
+
+          if (btnReset) {
+            btnReset.addEventListener('click', function () {
+              stopExTimer();
+              exTimer.remSec = Math.max(1, parseInt(inpReps.value, 10) || 60);
+              updateExTimerUI();
+            });
+          }
+        }
 
         document.getElementById('btnLogSet').addEventListener('click', function () {
           const wt = parseFloat(String(inpWeight.value).replace(',', '.'));

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'magicfit-pwa-v4';
+const CACHE_NAME = 'magicfit-pwa-v5';
 const ASSETS = [
   './',
   './index.html',
