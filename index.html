@@ -1452,6 +1452,10 @@
         return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
       }
 
+      function formatTimeSec(d) {
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+      }
+
       function parseFirstNumber(str, fallback) {
         const m = String(str || '').match(/\d+/);
         return m ? Number(m[0]) : (fallback || 10);
@@ -1536,6 +1540,9 @@
           workoutId: id,
           date: formatDate(now),
           time: formatTime(now),
+          startedAt: now.getTime(),
+          lastSetAt: now.getTime(),
+          nextPlannedRestSec: 0,
           mode: mode,
           program: mode === 'Программа' ? programName : 'Свободная тренировка',
           exercises: exercises
@@ -1573,11 +1580,29 @@
               setNumber: s.setNumber || (idx + 1),
               weight: Number(s.weight) || 0,
               reps: Number(s.reps) || 0,
-              note: s.note || ''
+              note: s.note || '',
+              time: s.time || w.time || '',
+              intervalSec: typeof s.intervalSec === 'number' ? s.intervalSec : '',
+              plannedRestSec: typeof s.plannedRestSec === 'number' ? s.plannedRestSec : '',
+              _ts: typeof s.timestamp === 'number' ? s.timestamp : 0
             });
           });
         });
-        return flat;
+        if (flat.some(function (item) { return item._ts > 0; })) {
+          flat.sort(function (a, b) { return (a._ts || 0) - (b._ts || 0); });
+        }
+        return flat.map(function (item) {
+          return {
+            exercise: item.exercise,
+            setNumber: item.setNumber,
+            weight: item.weight,
+            reps: item.reps,
+            note: item.note,
+            time: item.time,
+            intervalSec: item.intervalSec,
+            plannedRestSec: item.plannedRestSec
+          };
+        });
       }
 
       /* ====== CLOUD API ====== */
@@ -2577,6 +2602,7 @@
                 '<div class="set-main">' +
                   '<span class="set-idx">#' + (sIdx + 1) + '</span>' +
                   '<span class="set-val">' + s.weight + ' кг × ' + s.reps + ' ' + escapeHtml(ex.unit) + '</span>' +
+                  (s.time ? '<span class="meta-text" style="font-size:12px;">' + escapeHtml(s.time.slice(0, 5)) + (typeof s.intervalSec === 'number' ? ' • ' + formatMMSS(s.intervalSec) : '') + '</span>' : '') +
                   (s.note ? '<div class="set-note">' + escapeHtml(s.note) + '</div>' : '') +
                 '</div>' +
                 '<button class="del-set-btn" data-sidx="' + sIdx + '" aria-label="Удалить подход">×</button>' +
@@ -2677,21 +2703,33 @@
             showToast('Укажите количество повторений', 'error');
             return;
           }
+
+          const nowMs = Date.now();
+          const prevTs = w.lastSetAt || w.startedAt || nowMs;
+          const intervalSec = Math.max(0, Math.round((nowMs - prevTs) / 1000));
+          const plannedRestSec = typeof w.nextPlannedRestSec === 'number' ? w.nextPlannedRestSec : 0;
+
           ex.sets.push({
             setNumber: ex.sets.length + 1,
             weight: Math.round(wt * 10) / 10,
             reps: rp,
-            note: inpNote.value.trim()
+            note: inpNote.value.trim(),
+            time: formatTimeSec(new Date(nowMs)),
+            timestamp: nowMs,
+            intervalSec: intervalSec,
+            plannedRestSec: plannedRestSec
           });
+
+          const isLastSet = ex.sets.length >= ex.targetSets;
+          const restStr = isLastSet ? ex.restExercise : ex.restSets;
+          const nextRestSec = parseRestToSeconds(restStr);
+          w.lastSetAt = nowMs;
+          w.nextPlannedRestSec = nextRestSec;
+
           saveState();
           showToast('Подход #' + ex.sets.length + ' записан', 'success');
-          if (state.settings.timerAutoStart) {
-            const isLastSet = ex.sets.length >= ex.targetSets;
-            const restStr = isLastSet ? ex.restExercise : ex.restSets;
-            const sec = parseRestToSeconds(restStr);
-            if (sec > 0) {
-              startRestTimer(sec, isLastSet ? 'Отдых до след. упражнения' : 'Отдых между подходами');
-            }
+          if (state.settings.timerAutoStart && nextRestSec > 0) {
+            startRestTimer(nextRestSec, isLastSet ? 'Отдых до след. упражнения' : 'Отдых между подходами');
           }
           render();
         });
