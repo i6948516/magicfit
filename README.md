@@ -1,27 +1,3 @@
-# MagicFit — PWA strength training diary
-
-A lightweight standalone web app (PWA) for tracking strength training with offline mode and two‑way synchronization with Google Sheets.
-
-## Features
-- **Programs and free mode:** track training using ready‑made programs (with quick exercise replacement in case of injury) or in free mode from the catalog.
-- **Smart approach entry:**Hint about the last working weight and record, weight steppers (`±0.5` / `±1` kg) and repetitions, auto‑saving in `localStorage`.
-- **Background rest timer:** auto‑start after recording a set with the planned time from the program and an audio signal (WAV track) that works on Android even when the screen is off.
-- **Timer for static exercises:** built‑in countdown for exercises in seconds (e.g., planks) with audio signals in the last 3 seconds.
-- **Timing tracking and analytics:** automatic recording of the exact time of each set, the actual rest interval and planned rest (`mm:ss`), with export to Google Sheets for calculating tonnage, 1RM, and progress charts.
-- **Program editor:** changing the list of exercises, order, weights, and rest intervals directly in the app with cloud synchronization.
-
-## Stack and architecture
-- **Frontend:** Vanilla HTML / CSS / JavaScript (no external dependencies), PWA (`manifest.json` + `sw.js`).
-- **Backend & DB:** Google Sheets + Google Apps Script (Web App API).
-- **Hosting:** GitHub Pages.
-
-## Connecting to your table
-1. Open the app on your phone (it is recommended to add it to the home screen via the browser menu).
-2. Go to **Settings** (gear icon) and specify the Google Apps Script web app URL (`/exec`) and `API_TOKEN` (if set).
-3. Click “Save and check connection” — the programs and the latest working weights will be loaded automatically.
-
-===
-
 # MagicFit — PWA-дневник силовых тренировок
 
 Лёгкое автономное веб-приложение (PWA) для учёта силовых тренировок с офлайн-режимом и двусторонней синхронизацией с Google Sheets.
@@ -39,7 +15,14 @@ A lightweight standalone web app (PWA) for tracking strength training with offli
 - **Backend & БД:** Google Sheets + Google Apps Script (Web App API).
 - **Хостинг:** GitHub Pages.
 
-## Подключение к своей таблице
+## Как установить на телефон (локальный режим)
+Приложение работает полностью автономно без регистрации и серверов — все тренировки сохраняются в памяти браузера (`localStorage`).
+
+1. Откройте сайт приложения в браузере телефона (Chrome на Android или Safari на iOS).
+2. В меню браузера выберите **«Добавить на главный экран»** / **«Установить приложение»** — MagicFit появится на рабочем столе как обычное приложение и будет работать даже без интернета.
+
+## Синхронизация с Google Sheets (опционально) и подключение к своей таблице
+Проект создавался для личного использования с собственной базой в Google Sheets. Если захотите подключить свою таблицу, потребуется развернуть Google Apps Script как веб-приложение (`/exec`) и указать его URL в настройках (значок шестерёнки):
 1. Откройте приложение на телефоне (рекомендуется установить на главный экран через меню браузера).
 2. Перейдите в **Настройки** (значок шестерёнки) и укажите URL веб-приложения Google Apps Script (`/exec`) и `API_TOKEN` (если задан).
 3. Нажмите **«Сохранить и проверить связь»** — программы и последние рабочие веса загрузятся автоматически.
